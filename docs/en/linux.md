@@ -68,7 +68,7 @@ files and unknown formats are shown with the reason.
 
 The case stores time in UTC and shows it in the chosen zone.
 
-- A line with an offset (`2026-09-27T01:31:03+03:00`) has an exact time.
+- A line with an offset (`2001-09-27T01:31:03+03:00`) has an exact time.
 - A line without one (classic syslog, dpkg, nginx error) is read in **the system's time zone from
   `uac.log`**; the event is flagged `zoneAssumed`.
 - Classic syslog (`Sep 27 01:31:03`) has no year. It is inferred from the file's modification time

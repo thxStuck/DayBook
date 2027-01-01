@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a href="index.html">Contents</a><a class="external" href="https://thxstuck.github.io/DayBook/en/">Documentation online</a></header>
+<header class="top"><a href="index.html">Contents</a></header>
 <main>
 <h1 id="hosts-users-ips-sessions-and-processes"><a name="hosts-users-ips-sessions-and-processes"></a>Hosts, users, IPs, sessions and processes</h1>
 <nav class="toc"><ul><li><a href="#entity-registry">Entity registry</a></li><li class="sub"><a href="#where-entities-come-from">Where entities come from</a></li><li class="sub"><a href="#normalisation">Normalisation</a></li><li class="sub"><a href="#table-and-card">Table and card</a></li><li><a href="#logon-sessions">Logon sessions</a></li><li class="sub"><a href="#how-a-session-is-built">How a session is built</a></li><li class="sub"><a href="#table">Table</a></li><li><a href="#rdp">RDP</a></li><li><a href="#process-trees">Process trees</a></li><li class="sub"><a href="#sysmon">Sysmon</a></li><li class="sub"><a href="#security-4688">Security 4688</a></li><li class="sub"><a href="#table">Table</a></li></ul></nav>
@@ -34,7 +34,7 @@
 <p>Special cases: in the RDP event RCM 1149, <code>Param1</code> and <code>Param2</code> are the user and <code>Param3</code> the IP; EventLog 6011 (computer renamed) adds the previous host name to the host's other spellings.</p>
 <h3 id="normalisation"><a name="normalisation"></a>Normalisation</h3>
 <ul>
-<li><strong>Hosts.</strong> Leading <code>\\</code> is removed; <code>-</code>, <code>LOCALHOST</code>, <code>LOCAL</code>, <code>UNKNOWN</code>, <code>N/A</code> and IP addresses are dropped; a trailing <code>$</code> is removed; a fully qualified name is cut to its first label and upper-cased. <code>DC01.corp.local</code>, <code>dc01</code> and <code>DC01$</code> are one host.</li>
+<li><strong>Hosts.</strong> Leading <code>\\</code> is removed; <code>-</code>, <code>LOCALHOST</code>, <code>LOCAL</code>, <code>UNKNOWN</code>, <code>N/A</code> and IP addresses are dropped; a trailing <code>$</code> is removed; a fully qualified name is cut to its first label and upper-cased. <code>LABDC.example.test</code>, <code>labdc</code> and <code>LABDC$</code> are one host.</li>
 <li><strong>Users.</strong> <code>DOMAIN\name</code> and <code>name@domain</code> are understood. <code>NAME$</code> in a user field is a computer account: it becomes a host with the "computer account" role. A user is identified by SID when it is known, otherwise by <code>DOMAIN\name</code>. A name without a domain joins its only variant with a domain.</li>
 <li><strong>IP addresses.</strong> Canonical form; the <code>::ffff:</code> prefix is removed; <code>127.0.0.0/8</code>, <code>::1</code>, <code>0.0.0.0</code> and <code>::</code> are dropped.</li>
 <li><strong>Built-in accounts</strong> (SYSTEM, LOCAL SERVICE, NETWORK SERVICE, DWM-&#42;, UMFD-&#42;, NT SERVICE and BUILTIN accounts and so on) are marked with a gear. In Users they can be hidden with a switch.</li>

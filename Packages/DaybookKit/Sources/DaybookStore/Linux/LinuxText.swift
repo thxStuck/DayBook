@@ -2,8 +2,6 @@ import Compression
 import Foundation
 import zlib
 
-/// Bytes of a log file as the system wrote it: plain, gzip (logrotate) or xz. Files are read
-/// read-only; compressed files are unpacked in memory.
 enum LogBytes {
     enum Compression: String, Sendable { case none, gzip, xz }
 
@@ -16,7 +14,6 @@ enum LogBytes {
         return .none
     }
 
-    /// Whole content; nil when the file cannot be read or unpacked (the reason is returned).
     static func read(_ url: URL) -> (data: Data?, compression: Compression, error: String?) {
         let kind = compression(of: url)
         guard let raw = try? Data(contentsOf: url, options: .alwaysMapped) else {
@@ -33,7 +30,6 @@ enum LogBytes {
         }
     }
 
-    /// gzip, including several concatenated members (logrotate with `delaycompress` and appends).
     static func gunzip(_ input: Data) -> Data? {
         var out = Data()
         var ok = false
@@ -62,7 +58,7 @@ enum LogBytes {
                 guard status == Z_STREAM_END else { ok = offset > 0; return }
                 ok = true
                 offset += consumed
-                // Skip padding between members.
+
                 while offset < src.count && base[offset] == 0 { offset += 1 }
             }
         }
@@ -92,18 +88,16 @@ enum LogBytes {
     }
 }
 
-/// One line of a text log: its text without the line break, where it starts in the (unpacked)
-/// content, and its 1-based number.
 struct LogLine {
     var text: String
     var offset: Int
     var number: Int
-    /// The line held bytes that are not UTF-8 (replaced with U+FFFD) or NUL (removed).
+
     var invalidText: Bool
 }
 
 enum LogLines {
-    /// Splits on LF (a trailing CR is dropped). NUL bytes are removed: SQLite text ends at NUL.
+
     static func split(_ data: Data, maxLines: Int = .max) -> [LogLine] {
         var lines: [LogLine] = []
         forEach(data, in: 0..<data.count, firstNumber: 1) { line in
@@ -113,8 +107,6 @@ enum LogLines {
         return lines
     }
 
-    /// Calls `body` for every line that starts in `range` (offsets are absolute); `body` returns
-    /// false to stop. A final line without LF is included unless it is empty.
     static func forEach(_ data: Data, in range: Range<Int>, firstNumber: Int, _ body: (LogLine) -> Bool) {
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             let bytes = raw.bindMemory(to: UInt8.self)
@@ -145,7 +137,6 @@ enum LogLines {
         return (String(decoding: clean, as: UTF8.self), true)
     }
 
-    /// Strict UTF-8 check (no overlong forms, surrogates or values past U+10FFFF).
     static func isValidUTF8(_ b: UnsafeBufferPointer<UInt8>) -> Bool {
         var i = 0
         let n = b.count
@@ -171,7 +162,6 @@ enum LogLines {
     }
 }
 
-/// Byte-level search in UTF-8 text (much faster than Character-based `range(of:)`).
 enum Bytes {
     static func find(_ needle: StaticString, in s: Substring) -> Range<String.Index>? {
         let n = needle.utf8CodeUnitCount

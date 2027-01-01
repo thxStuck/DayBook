@@ -1,6 +1,6 @@
 import Foundation
 
-public struct EventTag: Sendable, Hashable, Identifiable {
+public struct EventTag: Sendable, Hashable, Identifiable, Encodable {
     public let id: Int64
     public let event: UInt32
     public var color: String
@@ -8,9 +8,6 @@ public struct EventTag: Sendable, Hashable, Identifiable {
     public let created: Double
 }
 
-/// Analyst annotations (bookmarks with colour and note). Stored with a stable key
-/// (source SHA-256 + chunk + record offset) so they survive a case rebuild; the event id
-/// is kept as a cache. Writes use their own read-write connection (the database is WAL).
 public final class CaseAnnotations: @unchecked Sendable {
     public static let colors = ["red", "orange", "yellow", "green", "blue", "purple"]
 
@@ -36,7 +33,6 @@ public final class CaseAnnotations: @unchecked Sendable {
         }
     }
 
-    /// Sets (or replaces) the bookmark of an event.
     @discardableResult
     public func set(event: UInt32, color: String, note: String) throws -> EventTag {
         let location = try store.location(of: event)
@@ -78,7 +74,6 @@ extension CaseStore {
         }
     }
 
-    /// Ids of bookmarked events (optionally of one colour), sorted.
     public func taggedEvents(color: String? = nil) throws -> [UInt32] {
         try queryLock.withLock {
             let st = try queryDB.prepare(color == nil ? "SELECT ev FROM tag ORDER BY ev" : "SELECT ev FROM tag WHERE color = ? ORDER BY ev")
@@ -88,4 +83,19 @@ extension CaseStore {
             return Array(Set(out)).sorted()
         }
     }
+}
+
+extension CaseStore {
+    public func bookmarks() throws -> [EventTag] {
+        try rowsLock.withLock {
+            let st = try rowsDB.prepare("SELECT id, ev, color, note, created FROM tag ORDER BY ev")
+            var out: [EventTag] = []
+            while try st.step() {
+                out.append(EventTag(id: st.int64(0), event: UInt32(st.int64(1)), color: st.string(2),
+                                    note: st.string(3), created: Double(st.int64(4))))
+            }
+            return out
+        }
+    }
+
 }

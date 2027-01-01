@@ -2,7 +2,6 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-/// Everything the import did, per file — nothing summarised away.
 struct CaseInfoView: View {
     let model: CaseModel
     let dismiss: () -> Void
@@ -58,6 +57,12 @@ struct CaseInfoView: View {
         return AnyView(VStack(alignment: .leading, spacing: 4) {
             Text("Событий в кейсе: \(store.eventCount.formatted()) · файлов: \(store.sources.count) · создан: \(m["created"] ?? "—") · схема \(m["schema"] ?? "?")")
             Text("Восстановлено из slack: найдено \(m["carvedFound"] ?? "—"), уникальных \(m["carvedKept"] ?? "—") · схлопнуто копий: \(m["duplicates"] ?? "—") · ошибок разбора: \(m["parseErrors"] ?? "—")")
+            if let partial = m["carvedParseErrors"] {
+                Text("Ошибки в восстановленных фрагментах · \(partial)")
+            }
+            if let empty = m["emptyArtifacts"], let fallback = m["sourceTimeRows"], m["option.windowsArtifacts"] == "1" {
+                Text("Пустые артефакты · \(empty)     Записи со временем файла · \(fallback)")
+            }
             Text("Параметры импорта: carving \(opt("option.carveSlack")) · объединение копий \(opt("option.mergeDuplicates")) · SHA-256 \(opt("option.hashSources")) · полнотекстовый индекс \(store.fullTextReady ? yes : no)")
             if let failed = m["failedFiles"], !failed.isEmpty {
                 Text("Не удалось открыть:\n" + failed).foregroundStyle(.red).textSelection(.enabled)
@@ -68,7 +73,6 @@ struct CaseInfoView: View {
         .font(.callout))
     }
 
-    /// Linux: what UAC recorded about each collection, and how many files were parsed.
     private var linuxSummary: some View {
         let m = store.meta
         let infos = (try? JSONDecoder().decode([UacInfo].self, from: Data((m["uac.collections"] ?? "[]").utf8))) ?? []
@@ -144,7 +148,6 @@ struct CaseInfoView: View {
         ]
     }
 
-    /// Columns worth a second look are highlighted (stale header, CRC errors, …).
     private func highlight(_ column: Int, _ s: SourceInfo) -> Bool {
         if model.isLinux {
             switch column {

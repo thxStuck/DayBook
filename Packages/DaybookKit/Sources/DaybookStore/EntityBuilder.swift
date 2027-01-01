@@ -1,8 +1,5 @@
 import Foundation
 
-/// Builds the host / user / IP registry of a case from its events. Works on dictionary
-/// value ids during the event pass and resolves strings once per distinct value, so it
-/// costs one sequential read of the `ev` table.
 public final class EntityBuilder {
     public let caseURL: URL
 
@@ -15,7 +12,7 @@ public final class EntityBuilder {
         UserRule(name: "SubjectUserName", domain: "SubjectDomainName", sid: "SubjectUserSid", role: .subject),
         UserRule(name: "TargetOutboundUserName", domain: "TargetOutboundDomainName", sid: nil, role: .target),
         UserRule(name: "AccountName", domain: "AccountDomain", sid: nil, role: .target),
-        UserRule(name: "User", domain: nil, sid: nil, role: .subject),        // Sysmon, LSM: DOMAIN\user
+        UserRule(name: "User", domain: nil, sid: nil, role: .subject),
         UserRule(name: "ParentUser", domain: nil, sid: nil, role: .subject),
     ]
     static let hostRules: [(String, EntityRole)] = [
@@ -38,8 +35,7 @@ public final class EntityBuilder {
         let store = try CaseStore(url: caseURL)
         let reader = try SQLiteDB(path: caseURL.appendingPathComponent(CaseSchema.databaseName).path, readOnly: true)
 
-        // Field ids of interest (exact names).
-        var userKeys: [UInt32: (rule: Int, part: Int)] = [:]   // part: 0 name, 1 domain, 2 sid
+        var userKeys: [UInt32: (rule: Int, part: Int)] = [:]
         for (i, r) in Self.userRules.enumerated() {
             if let k = store.exactKeyId(r.name) { userKeys[k] = (i, 0) }
             if let d = r.domain, let k = store.exactKeyId(d) { userKeys[k] = (i, 1) }
@@ -106,7 +102,6 @@ public final class EntityBuilder {
             progress(Double(min(start + batch, total)) / Double(max(total, 1)) * 0.7)
         }
 
-        // Resolve every distinct value once.
         var need = Set<UInt32>()
         for u in users { for v in [u.name, u.domain, u.sid] where v != Self.none { need.insert(v) } }
         for h in hosts { need.insert(h.value) }
@@ -116,8 +111,7 @@ public final class EntityBuilder {
         let str = Dictionary(uniqueKeysWithValues: zip(needList, try store.strings(needList)))
         func s(_ v: UInt32) -> String? { v == Self.none ? nil : str[v] }
 
-        // Entity registry being built.
-        var ids: [String: Int] = [:]                 // "kind|key" → index
+        var ids: [String: Int] = [:]
         var kinds: [EntityKind] = [], keys: [String] = []
         var spellings: [[String: Int]] = [], domains: [String?] = [], sids: [String?] = [], builtin: [Bool] = []
         var postings: [[Int: [UInt32]]] = []
@@ -137,7 +131,6 @@ public final class EntityBuilder {
             perEvent.append((ev, e))
         }
 
-        // Hosts (with renames from EventLog 6011 merged into the new name).
         var renameTo: [String: String] = [:]
         for r in renames {
             if let o = s(r.old).flatMap(EntityNames.hostKey), let n = s(r.new).flatMap(EntityNames.hostKey), o != n { renameTo[o] = n }
@@ -158,15 +151,13 @@ public final class EntityBuilder {
             spellings[e][old + " (" + String(localized: "прежнее имя") + ")", default: 0] += 0
         }
 
-        // IPs.
         for x in ips {
             guard let raw = s(x.value), let key = EntityNames.ipKey(raw) else { continue }
             occur(entity(.ip, key), x.role, x.ev, spelling: key)
         }
 
-        // Users: learn SID ↔ name pairs first, then key every occurrence.
-        var sidNames: [String: [String: Int]] = [:]         // SID → "DOMAIN\name" votes
-        var nameSids: [String: Set<String>] = [:]           // lower(name) → SIDs
+        var sidNames: [String: [String: Int]] = [:]
+        var nameSids: [String: Set<String>] = [:]
         var parsed: [(name: String?, domain: String?, sid: String?)] = []
         parsed.reserveCapacity(users.count)
         for u in users {
@@ -176,7 +167,7 @@ public final class EntityBuilder {
                 name = split.name
                 dom = split.domain
             }
-            // Some events put a SID (or "%{S-1-…}") where a name is expected.
+
             if let n = name {
                 let bare = n.hasPrefix("%{") && n.hasSuffix("}") ? String(n.dropFirst(2).dropLast()) : n
                 if EntityNames.isValidSID(bare) { if sid == nil { sid = bare }; name = nil; dom = nil }
@@ -187,16 +178,15 @@ public final class EntityBuilder {
                 nameSids[name.lowercased(), default: []].insert(sid)
             }
         }
-        // Linux account names are case-sensitive ("Root" tried by a scanner is not root).
+
         let caseSensitive = store.platform == .linux
         func fold(_ name: String) -> String { caseSensitive ? name : name.lowercased() }
-        // Phase 1: key every occurrence. Phase 2: fold "name:?\x" (no domain) into the
-        // only domain-qualified "name:D\x" of the same name, if there is exactly one.
+
         var userKeyOf = [String?](repeating: nil, count: users.count)
-        var qualified: [String: Set<String>] = [:]   // lower(name) → keys with a domain
+        var qualified: [String: Set<String>] = [:]
         for (i, (u, p)) in zip(users, parsed).enumerated() {
             if let name = p.name, name.hasSuffix("$") {
-                // Machine account → host entity.
+
                 if let key = EntityNames.hostKey(name) {
                     occur(entity(.host, finalHost(key)), UInt8(EntityRole.account.rawValue), u.ev, spelling: nil)
                 }
@@ -230,7 +220,6 @@ public final class EntityBuilder {
         }
         progress(0.85)
 
-        // Write.
         let db = try SQLiteDB(path: caseURL.appendingPathComponent(CaseSchema.databaseName).path)
         try db.exec("PRAGMA busy_timeout = 10000")
         try db.transaction {
@@ -270,7 +259,7 @@ public final class EntityBuilder {
                     .bind(8, store.timestamp(first)).bind(9, store.timestamp(last)).bind(10, unique.count)
                     .bind(11, builtin[e] ? 1 : 0).bind(12, roleJSON).run()
             }
-            // Links: entities of different kinds seen in the same event.
+
             perEvent.sort { $0.ev != $1.ev ? $0.ev < $1.ev : $0.entity < $1.entity }
             var links: [UInt64: (n: Int, first: UInt32, last: UInt32)] = [:]
             var i = 0

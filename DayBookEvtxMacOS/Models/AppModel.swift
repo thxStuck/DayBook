@@ -4,8 +4,6 @@ import EvtxCore
 import Foundation
 import Observation
 
-/// Keeps macOS from throttling long user-initiated work (App Nap) while the window is in the
-/// background, and from idle-sleeping in the middle of an import.
 nonisolated final class ActivityToken: @unchecked Sendable {
     private let token: NSObjectProtocol
     init(_ reason: String) {
@@ -14,15 +12,12 @@ nonisolated final class ActivityToken: @unchecked Sendable {
     func end() { ProcessInfo.processInfo.endActivity(token) }
 }
 
-/// Runs CPU-heavy work on a GCD thread instead of Swift's cooperative pool, whose threads must
-/// not block: `DispatchQueue.concurrentPerform` inside the work then gets every core.
 nonisolated func runOffPool<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
     await withCheckedContinuation { cont in
         DispatchQueue.global(qos: .userInitiated).async { cont.resume(returning: work()) }
     }
 }
 
-/// Time at which each import phase started (for the scripted import report).
 nonisolated final class PhaseLog: @unchecked Sendable {
     private let lock = NSLock()
     private var lines: [String] = []
@@ -44,7 +39,6 @@ nonisolated final class CancelFlag: @unchecked Sendable {
     func set() { lock.withLock { value = true } }
 }
 
-/// Progress of a running import (shown as a sheet).
 @Observable
 final class ImportState {
     let sources: [URL]
@@ -64,6 +58,7 @@ final class ImportState {
     var phaseTitle: String {
         switch phase {
         case .scanning: String(localized: "Поиск файлов журналов")
+        case .artifacts: String(localized: "Разбор артефактов Windows")
         case .hashing: String(localized: "SHA-256 исходных файлов")
         case .indexing: String(localized: "Разбор записей")
         case .carving: String(localized: "Восстановление записей из slack")
@@ -78,19 +73,24 @@ final class ImportState {
     }
 }
 
-/// What a new case is built from.
 enum ImportKind: String, Hashable {
     case windows, linux
 
     struct Found: Sendable {
         var evtxFiles: Int
+        var artifactFiles: Int
+
+        var emptyEvtxFiles = 0
         var collections: [UacInfo]
-        /// Linux when there are UAC collections and no EVTX files, else Windows.
+
         var suggested: ImportKind { !collections.isEmpty && evtxFiles == 0 ? .linux : .windows }
     }
 
     nonisolated static func detect(_ sources: [URL]) -> Found {
-        Found(evtxFiles: findEvtxFiles(sources).count, collections: UacCollection.find(in: sources).map(\.info))
+        let paths = Set(WindowsArtifact.find(sources).map(\.path))
+        let evtx = findEvtxFiles(sources).filter { !paths.contains($0.standardizedFileURL.path) }
+        let empty = evtx.filter { (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) == 0 }.count
+        return Found(evtxFiles: evtx.count, artifactFiles: paths.count, emptyEvtxFiles: empty, collections: UacCollection.find(in: sources).map(\.info))
     }
 }
 
@@ -102,9 +102,9 @@ struct PendingImport: Identifiable {
 
 @Observable
 final class AppModel {
-    var caseModel: CaseModel?
+    var caseModel: CaseModel? { willSet { caseModel?.agent.stop() } }
     var importState: ImportState?
-    /// Sources and case location chosen; waiting for the user to confirm import options.
+
     var pendingImport: PendingImport?
     var alert: String?
     private(set) var recentCases: [URL] = []
@@ -113,13 +113,12 @@ final class AppModel {
         recentCases = (AppDefaults.store.stringArray(forKey: "recentCases") ?? [])
             .map { URL(fileURLWithPath: $0) }
             .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(CaseSchema.databaseName).path) }
-        // `-openCase <path>` opens a case at launch (scripting and UI tests).
+
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-openCase"), i + 1 < args.count {
             open(URL(fileURLWithPath: args[i + 1]))
         }
-        // `-importLogs <folder> -importTo <case.daybook>` imports with the saved options and
-        // writes `<case>.import-report.txt` with phase timings (measuring the app's own path).
+
         if let i = args.firstIndex(of: "-importLogs"), i + 1 < args.count,
            let j = args.firstIndex(of: "-importTo"), j + 1 < args.count {
             let caseURL = URL(fileURLWithPath: args[j + 1])
@@ -128,17 +127,15 @@ final class AppModel {
             o.carveSlack = AppDefaults.store.object(forKey: "import.carveSlack") as? Bool ?? true
             o.mergeDuplicates = AppDefaults.store.object(forKey: "import.mergeDuplicates") as? Bool ?? true
             o.hashSources = AppDefaults.store.object(forKey: "import.hashSources") as? Bool ?? true
-            // `-importKind linux` imports the folder as a UAC collection.
+
             let kind = args.firstIndex(of: "-importKind").flatMap { $0 + 1 < args.count ? ImportKind(rawValue: args[$0 + 1]) : nil }
             startImport(sources: [URL(fileURLWithPath: args[i + 1])], caseURL: caseURL, kind: kind ?? .windows, options: o)
         }
     }
 
-    // MARK: New case
-
     func newCaseFromLogs() {
         let open = NSOpenPanel()
-        open.title = String(localized: "Выберите папку с журналами (.evtx) или распакованный сбор UAC")
+        open.title = String(localized: "Выберите журналы, артефакты Windows или распакованный сбор UAC")
         open.prompt = String(localized: "Выбрать")
         open.canChooseDirectories = true
         open.canChooseFiles = true
@@ -156,7 +153,7 @@ final class AppModel {
         save.directoryURL = dir
         guard save.runModal() == .OK, var caseURL = save.url else { return }
         if caseURL.pathExtension != "daybook" { caseURL.appendPathExtension("daybook") }
-        // The save panel already asked before replacing an existing item.
+
         if FileManager.default.fileExists(atPath: caseURL.path) {
             do { try FileManager.default.removeItem(at: caseURL) } catch {
                 alert = error.localizedDescription
@@ -215,8 +212,6 @@ final class AppModel {
             }
         }
     }
-
-    // MARK: Open / close
 
     func openCasePanel() {
         let open = NSOpenPanel()

@@ -29,6 +29,15 @@ macOS protects these folders separately. Allow access, or the app cannot read th
 or the XML and bytes of a record in the details. If you denied it, turn it on in System Settings →
 Privacy & Security → Files and Folders → DayBookEvtxMacOS.
 
+## Import says the .evtx files are empty (0 bytes)
+
+The files are there but hold no bytes at all — a log never looks like that. Almost always this is a
+failed extraction of the collection archive. A common case is KAPE with `--zpw`: it packs the
+collection into a password-protected ZIP with AES encryption (method 99, `zipinfo` shows `u099`). A
+tool without AES support creates the files with the right names and dates, but empty. Extract the
+archive again with a tool that supports AES (7-Zip, Keka) and choose the resulting folder. The import
+options sheet shows beforehand how many of the `.evtx` files found are empty.
+
 ## A query finds nothing
 
 1. Look at the filter bar under the query: filter chips and the orange time chip narrow the result.
@@ -78,6 +87,6 @@ An Intel build has not been tested; the release archive is for Apple Silicon onl
 
 ## How to report a bug or suggest an improvement
 
-Open an [issue on GitHub](https://github.com/thxStuck/DayBook/issues). Include the app and
+Open an issue on GitHub. Include the app and
 macOS versions, the steps, what you expected and what happened. Do not attach logs with personal or
 confidential data.

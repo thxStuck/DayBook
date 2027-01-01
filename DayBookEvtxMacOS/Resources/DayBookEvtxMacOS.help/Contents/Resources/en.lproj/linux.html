@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a href="index.html">Contents</a><a class="external" href="https://thxstuck.github.io/DayBook/en/">Documentation online</a></header>
+<header class="top"><a href="index.html">Contents</a></header>
 <main>
 <h1 id="linux-uac-collections"><a name="linux-uac-collections"></a>Linux: UAC collections</h1>
 <nav class="toc"><ul><li><a href="#what-it-is">What it is</a></li><li><a href="#import">Import</a></li><li><a href="#what-is-parsed">What is parsed</a></li><li><a href="#time">Time</a></li><li><a href="#fields-and-action">Fields and <code>Action</code></a></li><li><a href="#sections-of-a-linux-case">Sections of a Linux case</a></li><li><a href="#limits">Limits</a></li></ul></nav>
@@ -55,7 +55,7 @@
 <h2 id="time"><a name="time"></a>Time</h2>
 <p>The case stores time in UTC and shows it in the chosen zone.</p>
 <ul>
-<li>A line with an offset (<code>2026-09-27T01:31:03+03:00</code>) has an exact time.</li>
+<li>A line with an offset (<code>2001-09-27T01:31:03+03:00</code>) has an exact time.</li>
 <li>A line without one (classic syslog, dpkg, nginx error) is read in **the system's time zone from <code>uac.log</code>**; the event is flagged <code>zoneAssumed</code>.</li>
 <li>Classic syslog (<code>Sep 27 01:31:03</code>) has no year. It is inferred from the file's modification time (from the bodyfile, else from the copy): the last line belongs to the year of the modification, a "December → January" step starts the next year. Flag <code>yearInferred</code>.</li>
 <li>A record without a time of its own (a line that could not be parsed; bash history before <code>HISTTIMEFORMAT</code> was set) gets the time of a neighbouring record (<code>timeCarried</code>) or the file's modification time (<code>timeFromFile</code>) and keeps its place in the file's order.</li>

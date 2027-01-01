@@ -3,19 +3,19 @@ import EvtxCore
 import Foundation
 
 public struct ImportOptions: Sendable {
-    /// Recover records from chunk slack space.
+
     public var carveSlack = true
-    /// SHA-256 of every source file (chain of custody).
+    public var windowsArtifacts = true
+
     public var hashSources = true
-    /// Collapse identical events (live copy + VSS copy + slack remnant) into one event that
-    /// carries the `.duplicate` ("has copies") flag. When off, every copy is its own event.
+
     public var mergeDuplicates = true
     public init() {}
 }
 
 public struct ImportProgress: Sendable {
     public enum Phase: String, Sendable {
-        case scanning, hashing, indexing, carving, sorting, writing, postings, finishing, fullText, entities, done
+        case scanning, artifacts, hashing, indexing, carving, sorting, writing, postings, finishing, fullText, entities, done
     }
     public var phase: Phase
     public var fraction: Double
@@ -27,16 +27,16 @@ public struct ImportSummary: Sendable, Codable {
     public var failedFiles: [String] = []
     public var events = 0
     public var duplicates = 0
-    /// Plausible records found in slack (before collapsing copies).
+
     public var carvedFound = 0
     public var carved = 0
     public var parseErrors = 0
+    public var carvedParseErrors: Int?
+    public var emptyArtifacts: Int?
+    public var sourceTimeRows: Int?
     public var elapsed: Double = 0
 }
 
-/// Builds a case database from EVTX sources. Two passes: (1) parse every record's System
-/// part in parallel to get sort keys, sort globally and assign time-ordered ids;
-/// (2) re-parse in parallel and stream rows to a single SQLite writer.
 public final class CaseImporter: @unchecked Sendable {
     public let sources: [URL]
     public let caseURL: URL
@@ -75,25 +75,39 @@ public final class CaseImporter: @unchecked Sendable {
         if cancelled() { throw CancellationError() }
     }
 
-    // swiftlint:disable:next function_body_length
     private func build(progress: @escaping @Sendable (ImportProgress) -> Void,
                        cancelled: @escaping @Sendable () -> Bool) throws -> ImportSummary {
         var summary = ImportSummary()
         progress(ImportProgress(phase: .scanning, fraction: 0, events: 0))
 
-        // Open sources.
         var opened: [EvtxFile] = []
-        for url in findEvtxFiles(sources) {
+        var failed: [(url: URL, error: Error)] = []
+        let items = options.windowsArtifacts ? WindowsArtifact.find(sources) : []
+        let paths = Set(items.map(\.path))
+        let candidates = findEvtxFiles(sources).filter {
+            !paths.contains($0.standardizedFileURL.path) && (options.windowsArtifacts ||
+                $0.pathExtension.lowercased() == "evtx" || EvtxFile.looksLikeEvtx($0))
+        }
+        for url in candidates {
             do { opened.append(try EvtxFile(url: url)) } catch {
+                failed.append((url, error))
                 summary.failedFiles.append("\(url.path): \(error)")
             }
         }
         let files = opened
-        guard files.count < Int(UInt16.max) else { throw EvtxError.badRecord(offset: 0, reason: "too many files") }
-        guard !files.isEmpty else {
-            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSLocalizedDescriptionKey: String(localized: "В выбранных источниках не найдено ни одного файла EVTX") + (summary.failedFiles.isEmpty ? "" : ": " + summary.failedFiles.joined(separator: "; "))])
+        guard files.count + items.count < Int(UInt16.max) else { throw EvtxError.badRecord(offset: 0, reason: "too many files") }
+        guard !files.isEmpty || !items.isEmpty else {
+            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSLocalizedDescriptionKey: Self.nothingReadable(found: candidates.count, failed: failed)])
         }
-        summary.files = files.count
+        let extra = try ArtifactBatch(items: items, base: files.count, hash: options.hashSources,
+                                      caseURL: caseURL, cancelled: cancelled, progress: progress)
+        if files.isEmpty && extra.keys.isEmpty {
+            throw ArtifactError("Нет извлечённых записей. " + extra.errors.prefix(6).joined(separator: "\n"))
+        }
+        summary.files = files.count + extra.sources.count
+        summary.failedFiles += extra.errors
+        summary.emptyArtifacts = extra.emptyFiles
+        summary.sourceTimeRows = extra.sourceTimeRows
 
         progress(ImportProgress(phase: .hashing, fraction: 0, events: 0))
         let hashes: [String] = options.hashSources ? parallelMap(files.count) { i in
@@ -101,7 +115,6 @@ public final class CaseImporter: @unchecked Sendable {
         } : Array(repeating: "", count: files.count)
         try checkCancel(cancelled)
 
-        // Pass 1a: live records → sort keys; compile templates into the shared library.
         let library = TemplateLibrary()
         let summaries = parallelMap(files.count) { files[$0].summarizeChunks() }
         let jobs: [(Int, Int)] = files.indices.flatMap { f in (0..<files[f].physicalChunkCount).map { (f, $0) } }
@@ -118,7 +131,6 @@ public final class CaseImporter: @unchecked Sendable {
         }
         try checkCancel(cancelled)
 
-        // Pass 1b: slack carving with templates from the whole case.
         progress(ImportProgress(phase: .carving, fraction: 0, events: 0))
         let carved: [[RecordKey]] = options.carveSlack ? parallelMap(jobs.count) { j in
             let (fi, ci) = jobs[j]
@@ -127,19 +139,17 @@ public final class CaseImporter: @unchecked Sendable {
         } : Array(repeating: [], count: jobs.count)
         try checkCancel(cancelled)
 
-        // Sort globally and assign ids; identical events (same computer, channel, record id,
-        // time and event id) from several copies or from slack collapse into one.
         progress(ImportProgress(phase: .sorting, fraction: 0, events: 0))
         summary.carvedFound = carved.reduce(0) { $0 + $1.count }
-        let jobKeys = jobs.indices.map { live[$0] + carved[$0] }
+        let jobKeys = jobs.indices.map { live[$0] + carved[$0] } + extra.keys
         let assignment = CaseWriter.assign(jobKeys, merge: options.mergeDuplicates)
         try checkCancel(cancelled)
 
-        // Pass 2: re-parse in parallel (in groups) while the writer stores the previous group.
         let carveSlack = options.carveSlack
         let produce: @Sendable (Range<Int>) -> [[CaseRecord?]] = { range in
             parallelMap(range.count) { k in
                 let j = range.lowerBound + k
+                if j >= jobs.count { return extra.records(j - jobs.count) }
                 let (fi, ci) = jobs[j]
                 let chunk = EvtxChunk(file: files[fi], index: ci, library: library)
                 let pos = files[fi].positionFlags(chunk: ci, summaries: summaries[fi])
@@ -172,11 +182,12 @@ public final class CaseImporter: @unchecked Sendable {
             return s
         }
         let written = try CaseWriter(caseURL: caseURL).write(
-            assignment: assignment, jobKeys: jobKeys, sources: sourceRows, groupSize: 256,
-            meta: [("platform", "windows"),
+            assignment: assignment, jobKeys: jobKeys, sources: sourceRows + extra.sources, groupSize: items.isEmpty ? 256 : 48,
+            meta: [("platform", "windows"), ("option.windowsArtifacts", options.windowsArtifacts ? "1" : "0"),
                    ("option.carveSlack", options.carveSlack ? "1" : "0"),
                    ("option.mergeDuplicates", options.mergeDuplicates ? "1" : "0"),
                    ("option.hashSources", options.hashSources ? "1" : "0"),
+                   ("emptyArtifacts", String(extra.emptyFiles)), ("sourceTimeRows", String(extra.sourceTimeRows)),
                    ("carvedFound", String(summary.carvedFound))],
             failedFiles: summary.failedFiles, requestedSources: sources,
             produce: produce, progress: progress, cancelled: cancelled)
@@ -184,11 +195,27 @@ public final class CaseImporter: @unchecked Sendable {
         summary.duplicates = written.duplicates
         summary.carved = written.carved
         summary.parseErrors = written.parseErrors
+        summary.carvedParseErrors = written.carvedParseErrors
         return summary
     }
 
-    /// Shortest distinguishing labels: the file name, extended with parent folders only
-    /// where names collide (several hosts each have a Security.evtx).
+    static func nothingReadable(found: Int, failed: [(url: URL, error: Error)]) -> String {
+        var text = String(localized: "В выбранных источниках не найдено ни одного файла EVTX или поддерживаемого артефакта Windows") + "."
+        let empty = failed.filter { if case EvtxError.empty = $0.error { true } else { false } }.count
+        if found > 0 {
+            text = String(localized: "Ни один из найденных файлов .evtx (\(found)) не читается как журнал EVTX.")
+            if empty > 0 { text += " " + String(localized: "Пустых (0 байт): \(empty).") }
+            if empty == found {
+                text += " " + String(localized: "Так бывает, когда архив сбора распакован с ошибкой — например, ZIP с паролем (KAPE --zpw, шифрование AES) распакован программой без поддержки AES. Распакуйте архив заново (7-Zip, Keka) и выберите получившуюся папку.")
+            }
+        }
+        if !failed.isEmpty {
+            text += "\n\n" + failed.prefix(5).map { "\($0.url.lastPathComponent): \($0.error)" }.joined(separator: "\n")
+            if failed.count > 5 { text += "\n" + String(localized: "… и ещё \(failed.count - 5)") }
+        }
+        return text
+    }
+
     static func uniqueLabels(_ urls: [URL]) -> [String] {
         let parts = urls.map { $0.standardizedFileURL.pathComponents }
         var depth = [Int](repeating: 1, count: urls.count)

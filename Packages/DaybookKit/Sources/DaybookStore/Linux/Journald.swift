@@ -2,14 +2,11 @@ import Compression
 import EvtxCore
 import Foundation
 
-/// A systemd journal file (`/var/log/journal/<machine>/*.journal`), read-only: entries are found by
-/// walking the objects in file order, so files left online (not closed cleanly) are read too.
-/// Format: https://systemd.io/JOURNAL_FILE_FORMAT/
 struct JournalFile {
     struct Entry {
         var offset: Int
         var seqnum: UInt64
-        /// Microseconds since 1970 (UTC).
+
         var realtime: UInt64
         var monotonic: UInt64
         var bootId: String
@@ -42,7 +39,6 @@ struct JournalFile {
         guard headerSize >= 208, headerSize < data.count else { return nil }
     }
 
-    /// Object at `offset`: (type, flags, size) when it lies inside the file.
     func object(at offset: Int) -> (type: UInt8, flags: UInt8, size: Int)? {
         guard offset >= headerSize, offset % 8 == 0, offset + 16 <= arenaEnd else { return nil }
         let size = Int(clamping: data.le64(offset + 8))
@@ -50,12 +46,11 @@ struct JournalFile {
         return (data[offset], data[offset + 1], size)
     }
 
-    /// Entries in file order, starting at the object at `from` (a header-relative walk).
     func forEachEntry(from: Int? = nil, to: Int? = nil, _ body: (Entry) -> Bool) {
         var off = from ?? headerSize
         let end = to ?? arenaEnd
         while off < end, let o = object(at: off) {
-            if o.type == 3, o.size >= 64 {   // OBJECT_ENTRY
+            if o.type == 3, o.size >= 64 {
                 var items: [Int] = []
                 let itemSize = compact ? 4 : 16
                 var i = off + 64
@@ -72,9 +67,8 @@ struct JournalFile {
         }
     }
 
-    /// Payload (`FIELD=value`) of a DATA object; compressed payloads are unpacked when possible.
     func payload(at offset: Int) -> (bytes: [UInt8]?, compression: Compression?, packedSize: Int)? {
-        guard let o = object(at: offset), o.type == 1 else { return nil }   // OBJECT_DATA
+        guard let o = object(at: offset), o.type == 1 else { return nil }
         let start = offset + (compact ? 72 : 64)
         guard start <= offset + o.size else { return nil }
         let raw = data[start..<(offset + o.size)]
@@ -84,7 +78,6 @@ struct JournalFile {
         return (Array(raw), nil, raw.count)
     }
 
-    /// journald's LZ4: the unpacked size (le64) followed by one LZ4 block.
     static func unlz4(_ raw: Data) -> [UInt8]? {
         guard raw.count > 8 else { return nil }
         let size = Int(clamping: raw.le64(raw.startIndex))
@@ -114,9 +107,8 @@ extension Data {
     }
 }
 
-/// journald entries → case records.
 enum JournalRecords {
-    /// `system@…journal` → `journal/system`, `user-1000.journal` → `journal/user-1000`.
+
     static func channel(_ path: String) -> String {
         var name = (path as NSString).lastPathComponent
         if let at = name.firstIndex(of: "@") { name = String(name[..<at]) }
@@ -128,7 +120,6 @@ enum JournalRecords {
         FileTime.unixEpochTicks + Int64(clamping: e.realtime) * 10
     }
 
-    /// The fields of an entry as `FIELD=value` pairs; `notDecompressed` when a payload stayed packed.
     static func fields(_ f: JournalFile, _ e: JournalFile.Entry) -> (pairs: [(String, String)], notDecompressed: Bool, invalidText: Bool) {
         var pairs: [(String, String)] = []
         var packed = false, invalid = false
@@ -136,11 +127,11 @@ enum JournalRecords {
             guard let p = f.payload(at: item) else { continue }
             guard let bytes = p.bytes else {
                 packed = true
-                // The name is not readable either: keep what is known about the value.
+
                 pairs.append(("NotDecompressed", "\(p.compression?.rawValue ?? "?") \(p.packedSize) bytes @\(item)"))
                 continue
             }
-            let eq = bytes.firstIndex(of: 61) ?? bytes.count   // '='
+            let eq = bytes.firstIndex(of: 61) ?? bytes.count
             let name = String(decoding: bytes[..<eq], as: UTF8.self)
             let (value, bad) = bytes[min(eq + 1, bytes.count)...].withUnsafeBufferPointer { LogLines.decode($0) }
             if bad { invalid = true }

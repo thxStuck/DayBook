@@ -56,7 +56,7 @@ nav_order: 9
 
 На экране «Детекты» сработавшие правила выгружаются в CSV — обычный или для Excel (с той же защитой
 от формул). Колонки: `Level`, `Rule`, `Events`, `Hosts`, первое и последнее срабатывание в выбранном
-поясе и в UTC, `Author`, `RuleSet` (SigmaHQ, Hayabusa или своя папка), `RulePath`, `RuleID`, `Status`,
+поясе и в UTC, `Author`, `RuleSet` (SigmaHQ, Hayabusa, DayBook или своя папка), `RulePath`, `RuleID`, `Status`,
 `Tags` (в том числе техники MITRE ATT&CK), `References`, `License` и `DQL` — запрос, в который
 переведено правило.
 
@@ -73,7 +73,7 @@ nav_order: 9
 | `entities` | `<case> [--rebuild]` | Показать или пересобрать реестр хостов, пользователей и IP |
 | `sessions` | `<case>` | Сеансы входа и RDP |
 | `processes` | `<case>` | Деревья процессов |
-| `sigma` | `<case> --pack rules.json [--dir папка] [--rule id\|путь] [--compile-only] [--verify] [--top N]` | Выполнить правила Sigma. Результаты записываются в кейс |
+| `sigma` | `<case> --pack rules.json [--dir папка] [--no-builtin] [--rule id\|путь] [--compile-only] [--verify] [--top N]` | Выполнить правила Sigma. К набору добавляются встроенные правила DayBook (AD CS), если не указан `--no-builtin`. Результаты записываются в кейс |
 | `export` | `<case> <out.csv\|out.jsonl\|out.xlsx> ["DQL"] [--fields a,b]` | Экспорт; формат определяется по расширению |
 | `stats` | `<файлы/папки>…` | Состояние файлов и чанков без создания кейса |
 | `carve` | `<файлы/папки>…` | Статистика восстановления из slack |

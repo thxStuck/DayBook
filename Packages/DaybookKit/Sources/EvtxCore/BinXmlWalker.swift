@@ -5,10 +5,8 @@ public enum AttributeValue {
     case text(String)
 }
 
-/// Receives the rendered document of one record. Implementations: `EventExtractor`
-/// (structured fields) and `XmlWriter` (XML text).
 public protocol BinXmlVisitor {
-    /// When false, nested BinXml values (EventData/UserData) are skipped.
+
     var wantsNestedContent: Bool { get }
     mutating func startElement(_ name: String)
     mutating func attribute(_ name: String, _ value: AttributeValue)
@@ -35,11 +33,9 @@ struct TemplateInstance {
     var substitutions: [Substitution]
     var end: Int
     var foreign: Bool
+    var truncated: Bool
 }
 
-/// Thread-safe collection of compiled templates from every chunk of a case, keyed by
-/// template id (= first 4 bytes of the GUID). Used to decode carved records whose
-/// definition is not present in their own chunk.
 public final class TemplateLibrary: @unchecked Sendable {
     private var byId: [UInt32: [CompiledTemplate]] = [:]
     private var fingerprints: Set<Int> = []
@@ -71,7 +67,6 @@ public final class TemplateLibrary: @unchecked Sendable {
     }
 }
 
-/// Per-chunk parsing state: name cache and template cache keyed by definition offset.
 final class ChunkContext {
     let buf: UnsafeRawBufferPointer
     let names: NameTable
@@ -91,9 +86,7 @@ final class ChunkContext {
         return t
     }
 
-    /// TemplateInstance: 0x0C | unknown (1) | template id (4) | definition offset (4) |
-    /// [inline definition] | value count (4) | descriptors (size u16, type u8, pad u8) | values.
-    func readInstance(at p: Int, limit: Int) throws -> TemplateInstance {
+    func readInstance(at p: Int, limit: Int, salvage: Bool = false) throws -> TemplateInstance {
         guard try buf.u8(p) == 0x0C else { throw EvtxError.invalidToken(buf[p], offset: p) }
         let templateId = try buf.u32(p + 2)
         let defOffset = Int(try buf.u32(p + 6))
@@ -107,8 +100,7 @@ final class ChunkContext {
             template = compile(defOffset)
             pos += 24 + size
         } else if let t = templates[defOffset], t.guid?.prefix == templateId {
-            // The id check matters for carved records: a reused chunk can hold a different
-            // template at the offset an old record points to.
+
             template = t
         } else if defOffset >= 512, defOffset + 24 <= buf.count, buf.u32u(defOffset + 4) == templateId {
             template = compile(defOffset)
@@ -122,27 +114,33 @@ final class ChunkContext {
         var subs = [Substitution]()
         subs.reserveCapacity(count)
         var v = pos + count * 4
+        var truncated = false
         for i in 0..<count {
             let size = Int(buf.u16u(pos + i * 4))
+            if size > limit - v {
+                guard salvage else { throw EvtxError.badRecord(offset: p, reason: "values exceed record") }
+                truncated = true
+                break
+            }
             subs.append(Substitution(offset: v, size: size, type: buf[pos + i * 4 + 2]))
             v += size
         }
-        guard v <= limit else { throw EvtxError.badRecord(offset: p, reason: "values exceed record") }
 
-        if template == nil, let lib = library, let t = lib.best(for: templateId, substitutions: subs) {
+
+        if !truncated, template == nil, let lib = library, let t = lib.best(for: templateId, substitutions: subs) {
             template = t
             foreign = true
         }
-        return TemplateInstance(template: template, templateId: templateId, substitutions: subs, end: v, foreign: foreign)
+        return TemplateInstance(template: template, templateId: templateId, substitutions: subs, end: v, foreign: foreign, truncated: truncated)
     }
 }
 
-/// Instantiates templates with substitution values and feeds the visitor.
 struct BinXmlWalker<V: BinXmlVisitor> {
     let ctx: ChunkContext
     var visitor: V
     var flags: RecordFlags = []
     var invalidText = false
+    var salvage = false
     private var depth = 0
 
     init(ctx: ChunkContext, visitor: V) {
@@ -150,7 +148,6 @@ struct BinXmlWalker<V: BinXmlVisitor> {
         self.visitor = visitor
     }
 
-    /// Walks a BinXML fragment: [fragment header] then a TemplateInstance or raw tokens.
     mutating func walkFragment(_ start: Int, _ end: Int) throws {
         depth += 1
         defer { depth -= 1 }
@@ -159,7 +156,7 @@ struct BinXmlWalker<V: BinXmlVisitor> {
         if try ctx.buf.u8(pos) == 0x0F { pos += 4 }
         guard pos < end else { return }
         if try ctx.buf.u8(pos) == 0x0C {
-            let inst = try ctx.readInstance(at: pos, limit: end)
+            let inst = try ctx.readInstance(at: pos, limit: end, salvage: salvage)
             if inst.foreign { flags.insert(.foreignTemplate) }
             if let t = inst.template {
                 try walkTemplate(t, inst.substitutions)
@@ -167,6 +164,7 @@ struct BinXmlWalker<V: BinXmlVisitor> {
                 flags.insert(.missingTemplate)
                 try emitMissing(inst.substitutions, wrapInEvent: depth == 1)
             }
+            if inst.truncated { throw EvtxError.badRecord(offset: pos, reason: "partial carved record") }
         } else {
             let t = try TemplateCompiler.compileFragment(pos, end, chunk: ctx.buf, names: ctx.names)
             try walkTemplate(t, [])
@@ -188,7 +186,7 @@ struct BinXmlWalker<V: BinXmlVisitor> {
         case .element:
             let end = max(Int(node.end), i + 1)
             let name = t.strings[Int(node.str)]
-            // An element whose only content is an array substitution is repeated per item.
+
             if end == i + 2, t.nodes[i + 1].kind == .substitution,
                let s = sub(subs, t.nodes[i + 1].sub), s.type & ValueType.arrayFlag != 0 {
                 for item in value(s).items(invalidText: &invalidText) {
@@ -230,7 +228,6 @@ struct BinXmlWalker<V: BinXmlVisitor> {
         Int(index) < subs.count ? subs[Int(index)] : nil
     }
 
-    /// Attributes whose value is a NULL substitution are omitted, as Event Viewer does.
     private mutating func emitAttributes(_ t: CompiledTemplate, _ node: TemplateNode, _ subs: [Substitution]) {
         guard node.attrCount > 0 else { return }
         for a in t.attributes[Int(node.attrStart)..<Int(node.attrStart + node.attrCount)] {
@@ -258,8 +255,6 @@ struct BinXmlWalker<V: BinXmlVisitor> {
         }
     }
 
-    /// Without a template the substitution values are still meaningful: emit them as
-    /// `Value[n]` data items (what EVTXtract does for orphaned records).
     private mutating func emitMissing(_ subs: [Substitution], wrapInEvent: Bool) throws {
         if wrapInEvent { visitor.startElement("Event") }
         visitor.startElement("EventData")

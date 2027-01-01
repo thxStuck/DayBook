@@ -1,8 +1,6 @@
 import EvtxCore
 import Foundation
 
-/// glibc `struct utmp` records of wtmp (logins, logouts, boots), btmp (failed logins) and utmp
-/// (current sessions): 384 bytes, little-endian, time in seconds + microseconds (UTC).
 struct UtmpRecord {
     static let size = 384
     static let typeNames = ["EMPTY", "RUN_LVL", "BOOT_TIME", "NEW_TIME", "OLD_TIME", "INIT_PROCESS",
@@ -25,8 +23,6 @@ struct UtmpRecord {
     var timestamp: Int64 { FileTime.fromUnixSeconds(seconds) + Int64(microseconds) * 10 }
     var typeName: String { type >= 0 && type < Self.typeNames.count ? Self.typeNames[type] : "TYPE_\(type)" }
 
-    /// Records in file order. A trailing partial record and records with an impossible type or
-    /// time are returned in `bad` (offsets) instead.
     static func parse(_ data: Data) -> (records: [UtmpRecord], bad: [Int], trailing: Int) {
         var out: [UtmpRecord] = []
         var bad: [Int] = []
@@ -39,7 +35,7 @@ struct UtmpRecord {
                 let sec = r.loadUnaligned(fromByteOffset: 340, as: Int32.self).littleEndian
                 let usec = r.loadUnaligned(fromByteOffset: 344, as: Int32.self).littleEndian
                 guard (0...9).contains(type), usec >= 0, usec < 1_000_000 else { bad.append(o); continue }
-                if type == 0 && sec == 0 { continue }   // unused slot
+                if type == 0 && sec == 0 { continue }
                 var rec = UtmpRecord(offset: o, type: type, pid: r.loadUnaligned(fromByteOffset: 4, as: Int32.self).littleEndian,
                                      line: text(r, 8, 32), id: text(r, 40, 4), user: text(r, 44, 32), host: text(r, 76, 256),
                                      termination: r.loadUnaligned(fromByteOffset: 332, as: Int16.self).littleEndian,
@@ -59,7 +55,6 @@ struct UtmpRecord {
         return LogLines.decode(UnsafeBufferPointer(rebasing: bytes.bindMemory(to: UInt8.self)[0..<end])).0
     }
 
-    /// `ut_addr_v6`: IPv4 in the first word when the others are zero.
     static func address(_ r: UnsafeRawBufferPointer) -> String? {
         let words = (0..<4).map { r.loadUnaligned(fromByteOffset: 348 + $0 * 4, as: UInt32.self) }
         guard words.contains(where: { $0 != 0 }) else { return nil }
@@ -75,7 +70,6 @@ struct UtmpRecord {
         return inet_ntop(AF_INET6, &a6, &buf, socklen_t(buf.count)).map { String(cString: $0) }
     }
 
-    /// Fields of the record; `failed` for btmp (every record is a failed login).
     func fields(host machine: String, failed: Bool) -> [CaseField] {
         var f = LinuxFields(host: machine)
         let action: String
@@ -94,7 +88,7 @@ struct UtmpRecord {
         f.action(failed ? "login_failed" : action)
         f.add("Type", typeName)
         if type == 2 || type == 1 {
-            // Boot and run-level records keep the kernel version in ut_host, the level in ut_pid.
+
             f.add("KernelVersion", host)
             if type == 1, let s = UnicodeScalar(UInt32(pid & 0xFF)), (32..<127).contains(s.value) { f.add("RunLevel", String(Character(s))) }
             summary += [user, host]
@@ -118,7 +112,6 @@ struct UtmpRecord {
     }
 }
 
-/// `/var/log/lastlog`: one 292-byte record per UID (time, terminal, host), sparse.
 struct LastlogRecord {
     static let size = 292
     var uid: Int

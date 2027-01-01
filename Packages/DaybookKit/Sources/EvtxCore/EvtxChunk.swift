@@ -12,12 +12,12 @@ public struct EvtxChunkHeader: Sendable {
     public let recordsChecksum: UInt32
     public let flags: UInt32
     public let headerChecksum: UInt32
-    /// CRC32 over bytes 0..<120 and 128..<512.
+
     public let headerChecksumValid: Bool
-    /// CRC32 over the record area 512..<freeSpaceOffset.
+
     public let recordsChecksumValid: Bool
 
-    static let signature: UInt64 = 0x006B_6E68_4366_6C45 // "ElfChnk\0"
+    static let signature: UInt64 = 0x006B_6E68_4366_6C45
 
     init?(_ b: UnsafeRawBufferPointer) {
         guard b.count == EvtxFile.chunkSize, b.u64u(0) == Self.signature else { return nil }
@@ -46,10 +46,9 @@ public struct EvtxChunkHeader: Sendable {
     }
 }
 
-/// Location and header of one event record.
 public struct EvtxRecordRef: Sendable, Hashable {
     public let chunk: Int
-    /// Offset of the record inside its chunk.
+
     public let offset: Int
     public let size: Int
     public let recordId: UInt64
@@ -57,15 +56,13 @@ public struct EvtxRecordRef: Sendable, Hashable {
     public var flags: RecordFlags
 }
 
-/// One 64 KiB chunk with its own name/template caches. Not thread-safe: parse each
-/// chunk on one thread (chunks are fully independent, so parallelise across chunks).
 public final class EvtxChunk {
     public static let recordMagic: UInt32 = 0x0000_2A2A
 
     public let file: EvtxFile
     public let index: Int
     public let bytes: UnsafeRawBufferPointer
-    /// Nil when the chunk has no valid signature (empty or overwritten).
+
     public let header: EvtxChunkHeader?
     let ctx: ChunkContext
 
@@ -88,7 +85,6 @@ public final class EvtxChunk {
         return f
     }
 
-    /// Plausible record start: magic, size within chunk, trailing size copy, BinXML fragment.
     private func record(at p: Int, limit: Int, strict: Bool) -> EvtxRecordRef? {
         guard p >= 0, p + 28 <= limit, bytes.u32u(p) == Self.recordMagic else { return nil }
         let size = Int(bytes.u32u(p + 4))
@@ -103,13 +99,10 @@ public final class EvtxChunk {
                              writtenTime: Int64(bitPattern: bytes.u64u(p + 16)), flags: flags)
     }
 
-    /// The record starting at `offset` (as stored by an index), if it is still plausible.
     public func record(at offset: Int) -> EvtxRecordRef? {
         record(at: offset, limit: bytes.count, strict: false)
     }
 
-    /// Live records: 512 ..< freeSpaceOffset. On corruption, resynchronises on the next
-    /// plausible record instead of abandoning the rest of the chunk.
     public func records() -> [EvtxRecordRef] {
         guard let h = header else { return [] }
         let fso = Int(h.freeSpaceOffset)
@@ -124,7 +117,7 @@ public final class EvtxChunk {
                 p += r.size
                 continue
             }
-            // Resync on the next strictly valid record (records are 8-byte aligned).
+
             var q = (p + 8) & ~7
             while q + 28 <= limit, record(at: q, limit: limit, strict: true) == nil { q += 8 }
             p = q
@@ -133,8 +126,6 @@ public final class EvtxChunk {
         return out
     }
 
-    /// Records left in slack space (after the free-space offset, or anywhere in a chunk
-    /// without a valid header). Each is flagged `.carved`.
     public func carve() -> [EvtxRecordRef] {
         let start: Int
         if let h = header {
@@ -157,19 +148,18 @@ public final class EvtxChunk {
         return out
     }
 
-    private static let minPlausible = FileTime.fromUnixSeconds(631_152_000)   // 1990-01-01
-    private static let maxPlausible = FileTime.fromUnixSeconds(4_102_444_800) // 2100-01-01
+    private static let minPlausible = FileTime.fromUnixSeconds(631_152_000)
+    private static let maxPlausible = FileTime.fromUnixSeconds(4_102_444_800)
 
     static func plausibleTime(_ ft: Int64) -> Bool { ft > minPlausible && ft < maxPlausible }
 
-    /// Parses a record into structured form. `systemOnly` skips EventData/UserData.
-    /// Never fails: on a parse error whatever was decoded is kept and `.parseError` is set.
     public func event(_ r: EvtxRecordRef, systemOnly: Bool = false) -> EvtxEvent {
         eventWithError(r, systemOnly: systemOnly).event
     }
 
     public func eventWithError(_ r: EvtxRecordRef, systemOnly: Bool = false) -> (event: EvtxEvent, error: Error?) {
         var walker = BinXmlWalker(ctx: ctx, visitor: EventExtractor(systemOnly: systemOnly))
+        walker.salvage = r.flags.contains(.carved)
         var flags = r.flags
         var failure: Error?
         do {
@@ -190,8 +180,6 @@ public final class EvtxChunk {
         return (e, failure)
     }
 
-    /// Indented XML of a record (Event Viewer style). For damaged records the part decoded
-    /// before the error is returned, followed by an XML comment describing the error.
     public func xml(_ r: EvtxRecordRef) throws -> String {
         var walker = BinXmlWalker(ctx: ctx, visitor: XmlWriter())
         do {
@@ -204,16 +192,10 @@ public final class EvtxChunk {
         return walker.visitor.out
     }
 
-    /// Raw bytes of a record (for the hex view and hashing).
     public func rawBytes(_ r: EvtxRecordRef) -> UnsafeRawBufferPointer {
         UnsafeRawBufferPointer(rebasing: bytes[r.offset..<(r.offset + r.size)])
     }
 
-    /// Compiles every template listed in the chunk's template pointer table (32 hash
-    /// buckets at offset 384, each a chain linked by the definition's "next" field), so
-    /// nested EventData templates are known without parsing any record. A pointer is
-    /// trusted only if it is the inline definition of a TemplateInstance: token 0x0C at
-    /// `ofs - 10` and the instance's definition offset at `ofs - 4` equal to `ofs`.
     public func compileTableTemplates() {
         guard header != nil else { return }
         for bucket in 0..<32 {
@@ -230,15 +212,12 @@ public final class EvtxChunk {
         }
     }
 
-    /// Templates of this chunk (pointer table plus any compiled while parsing), to feed a
-    /// `TemplateLibrary` for decoding carved records.
     public func registerTemplates(in library: TemplateLibrary) {
         compileTableTemplates()
         for t in ctx.templates.values { library.add(t) }
     }
 }
 
-/// Cheap per-chunk overview used to classify chunks beyond the header's chunk count.
 public struct EvtxChunkSummary: Sendable {
     public let index: Int
     public let valid: Bool
@@ -262,8 +241,6 @@ extension EvtxFile {
         }
     }
 
-    /// Flags for records of chunk `index`: chunks past the header's count are either the
-    /// newest data (header not flushed) or stale leftovers (ids below the live range).
     public func positionFlags(chunk index: Int, summaries: [EvtxChunkSummary]) -> RecordFlags {
         guard index >= Int(header.chunkCount), index < summaries.count else { return [] }
         let liveMax = summaries.prefix(Int(header.chunkCount)).map(\.maxRecordId).max() ?? 0

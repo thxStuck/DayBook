@@ -1,17 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// Project addresses; the documentation opens in the interface language.
 enum AppLinks {
-    static let repo = URL(string: "https://github.com/thxStuck/DayBook")!
-    static let newIssue = URL(string: "https://github.com/thxStuck/DayBook/issues/new")!
     static var docs: URL {
-        let lang = Bundle.main.preferredLocalizations.first == "ru" ? "ru/" : "en/"
-        return URL(string: "https://thxstuck.github.io/DayBook/" + lang)!
+        let language = Bundle.main.preferredLocalizations.first == "ru" ? "ru" : "en"
+        return Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/DayBookEvtxMacOS.help/Contents/Resources/\(language).lproj")
     }
 }
 
-/// The standard About panel with credits: what the app does, links and third-party licences.
 enum AboutPanel {
     static func show() {
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits()])
@@ -31,11 +27,7 @@ enum AboutPanel {
             text.append(NSAttributedString(string: s, attributes: attributes))
         }
         add(String(localized: "Анализ журналов Windows (.evtx) и сборов Linux (UAC) на macOS: поиск на языке DQL, таймлайн, хосты и пользователи, сеансы входа, деревья процессов и Sigma-детекты.") + "\n\n")
-        add(String(localized: "Документация"), link: AppLinks.docs)
-        add("  ·  ")
-        add(String(localized: "Исходный код"), link: AppLinks.repo)
-        add("  ·  ")
-        add(String(localized: "Сообщить об ошибке"), link: AppLinks.newIssue)
+        add(String(localized: "Документация"), link: AppLinks.docs.appendingPathComponent("index.html"))
         add("\n\n")
         add(String(localized: "Сторонние компоненты") + "\n", font: bold)
         add(String(localized: "Правила Sigma: SigmaHQ и Hayabusa — Detection Rule License 1.1. Автор каждого правила показывается рядом с каждым срабатыванием.") + "\n")
@@ -45,8 +37,6 @@ enum AboutPanel {
     }
 }
 
-/// Interface language chosen inside the app. It is the same per-app setting that System Settings →
-/// Language & Region → Applications writes; macOS applies it when the app starts.
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, russian, english
 
@@ -112,7 +102,6 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 }
 
-/// «Язык интерфейса» submenu in the app menu.
 struct LanguageMenu: View {
     let app: AppModel
 
@@ -126,13 +115,9 @@ struct LanguageMenu: View {
     }
 }
 
-/// Items after the standard «Справка DayBookEvtxMacOS» (the help book) in the Help menu.
 struct HelpMenuItems: View {
     var body: some View {
-        Button("Документация на сайте") { NSWorkspace.shared.open(AppLinks.docs) }
-        Button("Язык запросов DQL на сайте") { NSWorkspace.shared.open(AppLinks.docs.appending(path: "dql.html")) }
-        Divider()
-        Button("Сообщить об ошибке…") { NSWorkspace.shared.open(AppLinks.newIssue) }
-        Button("Страница проекта на GitHub") { NSWorkspace.shared.open(AppLinks.repo) }
+        Button("Документация") { NSWorkspace.shared.open(AppLinks.docs.appendingPathComponent("index.html")) }
+        Button("DQL") { NSWorkspace.shared.open(AppLinks.docs.appendingPathComponent("dql.html")) }
     }
 }

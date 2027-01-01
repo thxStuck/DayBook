@@ -1,7 +1,5 @@
 import Foundation
 
-/// Read-only memory mapping of an evidence file. The file is opened with `O_RDONLY`
-/// and mapped `PROT_READ`, so the source can never be modified through it.
 public final class MappedFile: @unchecked Sendable {
     public let url: URL
     public let size: Int
@@ -31,7 +29,6 @@ public final class MappedFile: @unchecked Sendable {
         if let base { munmap(UnsafeMutableRawPointer(mutating: base), size) }
     }
 
-    /// The whole mapping. Valid for the lifetime of this object.
     public var bytes: UnsafeRawBufferPointer {
         UnsafeRawBufferPointer(start: base, count: size)
     }

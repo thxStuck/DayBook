@@ -4,14 +4,25 @@
 
 # DayBookEvtxMacOS
 
-[English](README.md) · **Русский** · [Документация](https://thxstuck.github.io/DayBook/ru/) ·
-[Скачать](https://github.com/thxStuck/DayBook/releases/latest)
+[English](README.md) · **Русский** · [Документация](docs/ru/index.md)
 
 Нативное приложение для macOS для просмотра и анализа журналов Windows (`.evtx`) в стиле SIEM:
 выбираете папку с журналами (например, `C/Windows/System32/winevt/logs` из триажа) — все файлы
 разбираются в кейс, дальше быстрый поиск, фильтры кликом, таймлайн, реестр хостов и пользователей,
 сеансы, дерево процессов и Sigma-детекты. Поддержаны и Linux-системы: распакованный сбор
 [UAC](https://github.com/tclahr/uac) становится таким же кейсом.
+
+## Поиск и артефакты Windows в 0.4
+
+Нажмите **⌘F**, введите имя программы или часть пути и нажмите Enter. Поиск по всему кейсу снимает фильтры и ограничения по времени. При создании кейса из распакованной папки оставьте включённым импорт артефактов. В разделе **Артефакты Windows** видны результаты по файлам и отчёты RegRipper. [Установка, форматы и ограничения](Agents/Windows.ru.md).
+
+В 0.4 добавлен разбор трасс ETL. Повторите `./daybook tools install`, если парсеры уже установлены. Для готового приложения используйте `/Applications/DayBookEvtxMacOS.app/Contents/MacOS/daybook` вместо `./daybook`. Значок ≈ у времени означает, что известна только дата изменения файла. [Что изменилось в 0.4](RELEASE-0.4.md).
+
+## AI Agents в 0.4
+
+Откройте кейс и нажмите ⌥⌘A. Включите локальный доступ и выполните `./daybook status` из каталога проекта.
+Команды `./daybook event selected` и `./daybook query --scope current` читают выделенное событие и текущую выборку.
+[Настройка CLI и MCP](Agents/CLI.ru.md) · [Инструкция агента](Agents/daybook/SKILL.md).
 
 ## Возможности
 
@@ -30,8 +41,8 @@
 - **Журналы** — просмотр отдельного журнала как в «Просмотре событий» Windows.
 - **Реестр хостов, пользователей и IP** со связями, **сеансы входа и RDP**, **дерево процессов**
   (Sysmon по ProcessGuid, Security 4688 по PID — эвристика помечена).
-- **Sigma-детекты**: 2 933 правила SigmaHQ и Hayabusa для Windows и Linux в поставке и своя папка
-  правил; кнопка **«Обновить Sigma-правила»** проверяет на GitHub новый релиз SigmaHQ и коммит Hayabusa,
+- **Sigma-детекты**: 2 933 правила SigmaHQ и Hayabusa для Windows и Linux в поставке, 49 встроенных
+  правил для атак на AD CS (ESC1–ESC16) и своя папка правил; кнопка **«Обновить Sigma-правила»** проверяет на GitHub новый релиз SigmaHQ и коммит Hayabusa,
   скачивает их (со сверкой SHA-256) и ставит новый набор. Каждое правило превращается в DQL, который
   виден и выполняется вручную; неподдерживаемые правила перечислены с причиной.
 - **Экспорт** в CSV, CSV для Excel (с защитой от формул), JSON Lines и XLSX — время в выбранном поясе
@@ -47,7 +58,7 @@
 
 ## Скачать
 
-Готовая сборка для Apple Silicon — в [Releases](https://github.com/thxStuck/DayBook/releases/latest).
+Готовая сборка для Apple Silicon — в Releases.
 Распакуйте архив и перенесите `DayBookEvtxMacOS.app` в «Программы».
 
 Приложение подписано локально (ad-hoc) и не нотаризовано Apple — для этого нужен платный
@@ -66,7 +77,7 @@ xattr -dr com.apple.quarantine /Applications/DayBookEvtxMacOS.app
 
 ```bash
 scripts/build.sh
-open build/DayBookEvtxMacOS.app
+open build/0.4/DayBookEvtxMacOS.app
 ```
 
 Или откройте `DayBookEvtxMacOS.xcodeproj` в Xcode и нажмите ⌘R.
@@ -76,7 +87,7 @@ open build/DayBookEvtxMacOS.app
 ## Документация
 
 Полная документация на русском и английском — на сайте
-[thxstuck.github.io/DayBook](https://thxstuck.github.io/DayBook/ru/): импорт и кейсы,
+[Документация](docs/ru/index.md): импорт и кейсы,
 работа с событиями, полный справочник языка запросов DQL, сущности, сеансы и процессы, Sigma-детекты,
 экспорт, устройство приложения, частые вопросы. Исходники страниц — в папке [`docs/`](docs/).
 

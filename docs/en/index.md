@@ -16,6 +16,14 @@ It parses a folder of logs (for example `C/Windows/System32/winevt/logs` from a 
 into a case and lets you work with it like a SIEM: fast search, click-to-filter, a timeline,
 entities, sessions, processes and detections.
 
+## Search, Windows artifacts and AI agents
+
+Press **⌘F**, enter part of a path or a program name and press Enter. Search clears filters and time bounds and checks indexed fields across the whole case. Open RegRipper reports separately.
+
+Keep artifacts enabled when importing an extracted Windows folder. Install parsers in the import window. They require Python 3.10+, Perl and .NET Runtime 10. SQLECmd also needs Rosetta. Open Windows artifacts to inspect individual files and distinguish empty inputs from parser failures. The ≈ marker indicates a file modification time used in place of an unknown event time.
+
+Press **⌥⌘A** to enable local access and copy the CLI command. Use `event selected` to read the selected event or `query --scope current` for the visible result set. The `mcp` command starts a server over stdio. Check where your agent sends evidence before granting access.
+
 ## Features
 
 - **Own EVTX parser** in Swift: every physical chunk, not only the ones listed in the stale file header;
@@ -33,8 +41,9 @@ entities, sessions, processes and detections.
 - **Logs**: one log at a time, like Windows Event Viewer.
 - **Registry of hosts, users and IP addresses** with links, **logon and RDP sessions**,
   **process trees**.
-- **Sigma detections**: 2,748 bundled SigmaHQ and Hayabusa rules plus your own rules folder. Every rule
-  becomes visible DQL; unsupported rules are listed with the reason.
+- **Sigma detections**: 2,748 bundled SigmaHQ and Hayabusa rules, 49 own rules for AD CS abuse
+  (ESC1–ESC16) and your own rules folder. Every rule becomes visible DQL; unsupported rules are listed
+  with the reason.
 - **Export** to CSV, CSV for Excel, JSON Lines and XLSX with the time zone, the source file and its
   SHA-256.
 - **Transparency**: recovered records, heuristics, limits and skips are always marked.
@@ -44,7 +53,7 @@ Source logs are only ever read, never modified.
 
 ## Quick start
 
-1. Download the app from [Releases](https://github.com/thxStuck/DayBook/releases/latest)
+1. Download the app from Releases
    and allow it to open on first launch — see [Installation](install.html).
 2. File → New Case from Logs… (⌘N), choose the logs folder and where to save the case.
 3. Keep the default import options and click Start Import.

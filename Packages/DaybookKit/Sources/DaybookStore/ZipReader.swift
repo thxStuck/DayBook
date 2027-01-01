@@ -1,8 +1,6 @@
 import Foundation
 import zlib
 
-/// Minimal ZIP reader (stored and deflated entries, the central directory, ZIP64 not needed for
-/// rule archives). Sizes are checked against limits so a hostile archive cannot exhaust memory.
 public struct ZipReader {
     public struct Entry: Sendable {
         public let name: String
@@ -21,7 +19,7 @@ public struct ZipReader {
 
     public init(_ data: Data, maxEntrySize: Int = 64 << 20) throws {
         self.data = data
-        // End of central directory: signature 0x06054b50 within the last 64 KB + 22 bytes.
+
         let n = data.count
         guard n >= 22 else { throw ZipError(description: "not a ZIP archive") }
         var eocd = -1

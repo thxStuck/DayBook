@@ -1,20 +1,20 @@
 import Foundation
 
-public enum EntityKind: Int, Sendable, CaseIterable {
+public enum EntityKind: Int, Sendable, CaseIterable, Encodable {
     case host = 1, user = 2, ip = 3
 }
 
 public enum EntityRole: Int, Sendable, CaseIterable {
-    case logging = 1      // the Computer that wrote the event
-    case source = 2       // where an action came from (WorkstationName, IpAddress, …)
-    case target = 3       // who/what the action was about (TargetUserName, …)
-    case subject = 4      // who performed it (SubjectUserName, Sysmon User, …)
-    case account = 5      // machine account (NAME$) seen in a user field
-    case destination = 6  // network destination
-    case system = 7       // System/Security/UserID
+    case logging = 1
+    case source = 2
+    case target = 3
+    case subject = 4
+    case account = 5
+    case destination = 6
+    case system = 7
 }
 
-public struct EntityInfo: Sendable, Identifiable, Hashable {
+public struct EntityInfo: Sendable, Identifiable, Hashable, Encodable {
     public let id: Int
     public let kind: EntityKind
     public let key: String
@@ -26,17 +26,16 @@ public struct EntityInfo: Sendable, Identifiable, Hashable {
     public let lastTs: Int64?
     public let events: Int
     public let builtin: Bool
-    public let roles: [Int: Int]   // EntityRole.rawValue → event count
+    public let roles: [Int: Int]
 }
 
-public struct EntityLink: Sendable, Hashable {
+public struct EntityLink: Sendable, Hashable, Encodable {
     public let other: Int
     public let count: Int
     public let firstTs: Int64
     public let lastTs: Int64
 }
 
-/// Normalisation rules shared by the builder and lookups.
 public enum EntityNames {
     static let builtinDomains: Set<String> = ["NT AUTHORITY", "NT-AUTORITÄT", "AUTORITE NT", "NT AUTHORITY",
                                               "WINDOW MANAGER", "FONT DRIVER HOST", "NT SERVICE", "IIS APPPOOL",
@@ -49,8 +48,6 @@ public enum EntityNames {
         return inet_pton(AF_INET, s, &v4) == 1 || inet_pton(AF_INET6, s, &v6) == 1
     }
 
-    /// Canonical IP (inet_ntop form, IPv4-mapped IPv6 unwrapped); nil for
-    /// loopback/unspecified/garbage. "0:0:0:0:0:0:0:1" and "::1" are the same address.
     public static func ipKey(_ raw: String) -> String? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("["), let close = s.firstIndex(of: "]") { s = String(s[s.index(after: s.startIndex)..<close]) }
@@ -72,7 +69,6 @@ public enum EntityNames {
         return canonical
     }
 
-    /// Host key: upper-case short name without domain suffix or trailing `$`.
     public static func hostKey(_ raw: String) -> String? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while s.hasPrefix("\\") { s.removeFirst() }
@@ -91,7 +87,6 @@ public enum EntityNames {
         return builtinDomains.contains(u) ? u : String(u.split(separator: ".").first ?? Substring(u))
     }
 
-    /// Splits `DOMAIN\user` and `user@domain` forms.
     public static func splitUser(_ raw: String, domain: String?) -> (name: String, domain: String?)? {
         var name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         var dom = domain

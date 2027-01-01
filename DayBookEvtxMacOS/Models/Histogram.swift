@@ -12,8 +12,7 @@ struct HistogramBin: Identifiable, Sendable {
 struct Histogram: Sendable {
     let bins: [HistogramBin]
     let binTicks: Int64
-    /// Events left out of the axis (0.1–99.9 percentile window, e.g. dates like 1601),
-    /// before and after it. Zero when the full range is shown.
+
     let outliersBefore: Int
     let outliersAfter: Int
     let fullRange: Bool
@@ -24,8 +23,6 @@ nonisolated enum HistogramBuilder {
     static let niceSeconds: [Int64] = [1, 5, 15, 30, 60, 300, 900, 1800, 3600, 3 * 3600, 6 * 3600, 12 * 3600,
                                        86_400, 7 * 86_400, 30 * 86_400, 365 * 86_400]
 
-    /// Bins over a time-ordered result: each bin boundary is one binary search, so the
-    /// cost is independent of the number of events.
     static func build(store: CaseStore, events: ResultSet, targetBins: Int = 160, fullRange: Bool = false) -> Histogram? {
         let n = events.count
         guard n > 0 else { return nil }
@@ -66,9 +63,8 @@ struct Preset: Identifiable {
     let query: String
 }
 
-/// Ready-made DFIR queries (shown in the sidebar).
 enum Presets {
-    /// Linux (UAC): queries over the normalised `Action` values of auth.log, wtmp/btmp and others.
+
     static let linux: [(group: String, items: [Preset])] = [
         (String(localized: "Входы и учётные записи"), [
             Preset(title: String(localized: "SSH: успешные входы"), query: "Action = auth_success | group by TargetUserName, IpAddress, AuthMethod"),
@@ -134,6 +130,31 @@ enum Presets {
             Preset(title: String(localized: "Kerberoasting (RC4 TGS, 4769)"), query: "EventID = 4769 and TicketEncryptionType = 0x17 and not ServiceName endswith \"$\""),
             Preset(title: String(localized: "AS-REP roasting (4768 без preauth)"), query: "EventID = 4768 and PreAuthType = 0"),
             Preset(title: String(localized: "NTLM-аутентификации (4776)"), query: "EventID = 4776 | group by TargetUserName, Workstation"),
+        ]),
+
+        ("AD CS (ESC1–ESC16)", [
+            Preset(title: String(localized: "Запросы с SAN, RequesterName, ApplicationPolicies"),
+                   query: #"EventID in (4886, 4887, 4888, 4889) and (Attributes contains "SAN:" or Attributes contains "RequesterName" or Attributes contains "ApplicationPolicies") | group by EventID, Requester, Attributes"#),
+            Preset(title: String(localized: "Выданные сертификаты: кто запросил, на кого (4887)"),
+                   query: "EventID = 4887 | group by Requester, Subject"),
+            Preset(title: String(localized: "Отклонённые, ожидающие и повторно поданные запросы"),
+                   query: "EventID in (4868, 4869, 4888, 4889)"),
+            Preset(title: String(localized: "Изменения CA: права, аудит, настройки, резервные копии"),
+                   query: "EventID in (4876, 4882, 4885, 4890, 4891, 4892, 4896, 4897)"),
+            Preset(title: String(localized: "Шаблоны: загрузка и изменения (4898–4900)"),
+                   query: "EventID in (4898, 4899, 4900)"),
+            Preset(title: String(localized: "Объекты PKI в Active Directory (5136, 5137, 5141)"),
+                   query: #"EventID in (5136, 5137, 5141) and ObjectDN contains "CN=Public Key Services" | group by EventID, ObjectDN, AttributeLDAPDisplayName"#),
+            Preset(title: String(localized: "Смена UPN и явных сопоставлений (ESC9, ESC10, ESC14)"),
+                   query: #"(EventID = 4738 and UserPrincipalName != "-") or (EventID = 5136 and AttributeLDAPDisplayName in (userPrincipalName, altSecurityIdentities))"#),
+            Preset(title: String(localized: "Вход по сертификату (PKINIT, 4768)"),
+                   query: "EventID = 4768 and PreAuthType in (15, 16, 17) | group by TargetUserName, IpAddress, CertIssuerName"),
+            Preset(title: String(localized: "KDC: сертификаты без строгой привязки (39–41, 48, 49)"),
+                   query: #"provider contains "Kerberos-Key-Distribution-Center" and EventID in (39, 40, 41, 48, 49)"#),
+            Preset(title: String(localized: "Сетевые NTLM-входы учётных записей компьютеров (ESC8, ESC11)"),
+                   query: #"EventID = 4624 and LogonType = 3 and AuthenticationPackageName = NTLM and TargetUserName endswith "$" | group by Computer, TargetUserName, IpAddress"#),
+            Preset(title: String(localized: "Реестр: флаги CA и сопоставление сертификатов"),
+                   query: #"(provider = "Microsoft-Windows-Sysmon" and EventID = 13 and (TargetObject contains "\CertSvc\Configuration" or TargetObject endswith "\StrongCertificateBindingEnforcement" or TargetObject endswith "\CertificateMappingMethods")) or (EventID = 4657 and ObjectValueName in (EditFlags, InterfaceFlags, DisableExtensionList, StrongCertificateBindingEnforcement, CertificateMappingMethods))"#),
         ]),
         (String(localized: "Выполнение и закрепление"), [
             Preset(title: String(localized: "Создание процессов (4688 / Sysmon 1)"), query: "EventID = 4688 or (provider = \"Microsoft-Windows-Sysmon\" and EventID = 1)"),

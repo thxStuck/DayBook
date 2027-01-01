@@ -1,7 +1,3 @@
-// Draws the DayBookEvtxMacOS app icon (a log page with a time histogram and event rows)
-// and writes every size of DayBookEvtxMacOS/Assets.xcassets/AppIcon.appiconset.
-//
-//   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift scripts/make_icon.swift
 import AppKit
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -12,15 +8,12 @@ func color(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
             blue: CGFloat(hex & 0xFF) / 255, alpha: a)
 }
 
-/// Draws on a 1024-unit canvas with the origin at the top left: a ring-bound log book with a
-/// time histogram and event rows, and a magnifier over the orange spike (an anomaly under the lens).
 func draw(_ ctx: CGContext) {
     ctx.translateBy(x: 0, y: 1024)
     ctx.scaleBy(x: 1, y: -1)
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
     func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil) }
 
-    // Tile (macOS icon grid: 824 × 824 at 100).
     let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
     let tilePath = rounded(tile, 186)
     ctx.saveGState()
@@ -39,7 +32,6 @@ func draw(_ ctx: CGContext) {
     ctx.drawLinearGradient(gloss, start: CGPoint(x: 512, y: 100), end: CGPoint(x: 512, y: 420), options: [])
     ctx.restoreGState()
 
-    // Log book: page with a ring-bound spine on the left.
     let page = CGRect(x: 236, y: 196, width: 500, height: 620)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: 10), blur: 24, color: color(0x000000, 0.45))
@@ -63,7 +55,6 @@ func draw(_ ctx: CGContext) {
         ctx.strokePath()
     }
 
-    // Time histogram on the page.
     let heights: [CGFloat] = [36, 62, 46, 84, 54, 120, 58, 40]
     let baseline: CGFloat = 392
     for (i, h) in heights.enumerated() {
@@ -75,7 +66,6 @@ func draw(_ ctx: CGContext) {
     ctx.setFillColor(color(0xCBD5E1))
     ctx.fill(CGRect(x: 326, y: baseline + 12, width: 370, height: 5))
 
-    // Event rows with level dots.
     let dots: [UInt32] = [0xEF4444, 0x3B82F6, 0xF59E0B, 0x94A3B8, 0x3B82F6]
     let widths: [CGFloat] = [300, 250, 280, 210, 240]
     for i in 0..<dots.count {
@@ -87,10 +77,9 @@ func draw(_ ctx: CGContext) {
         ctx.fillPath()
     }
 
-    // Magnifier: the lens shows the orange spike enlarged.
     let center = CGPoint(x: 676, y: 676), radius: CGFloat = 148
     let lens = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-    // Handle (drawn first, under the ring).
+
     ctx.saveGState()
     ctx.translateBy(x: center.x, y: center.y)
     ctx.rotate(by: .pi / 4)
@@ -102,7 +91,7 @@ func draw(_ ctx: CGContext) {
     ctx.setFillColor(color(0xF59E0B))
     ctx.fillPath()
     ctx.restoreGState()
-    // Glass with the magnified spike.
+
     ctx.saveGState()
     ctx.addEllipse(in: lens)
     ctx.clip()
@@ -122,7 +111,7 @@ func draw(_ ctx: CGContext) {
     ctx.drawRadialGradient(glare, startCenter: CGPoint(x: center.x - 60, y: center.y - 70), startRadius: 0,
                            endCenter: CGPoint(x: center.x - 60, y: center.y - 70), endRadius: 130, options: [])
     ctx.restoreGState()
-    // Ring.
+
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: 6), blur: 16, color: color(0x000000, 0.35))
     ctx.setStrokeColor(color(0xF1F5F9))

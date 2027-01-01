@@ -1,11 +1,7 @@
 import Foundation
 
-/// Value-dictionary and posting-list primitives used by the DQL engine. All SQL here is
-/// fixed text with bound parameters; user input only ever arrives as bound values.
 extension CaseStore {
-    /// Ids of dictionary strings matching a SQL LIKE pattern (case-insensitive). Uses the
-    /// trigram index when available; the caller re-checks candidates precisely, because
-    /// LIKE treats `_` and `%` in user text as wildcards.
+
     func likeCandidates(_ pattern: String, literalLength: Int) throws -> [UInt32] {
         try queryLock.withLock {
             let sql = fullTextReady && literalLength >= 3
@@ -19,7 +15,6 @@ extension CaseStore {
         }
     }
 
-    /// Distinct value ids of a field (from its posting lists).
     func values(ofKey key: UInt32) throws -> [(value: UInt32, count: Int)] {
         try queryLock.withLock {
             let st = try queryDB.prepare("SELECT v, n FROM post WHERE k = ?")
@@ -30,7 +25,6 @@ extension CaseStore {
         }
     }
 
-    /// Value ids of `key` whose numeric value satisfies `op`.
     func numericValues(key: UInt32, op: String, _ a: Int64, _ b: Int64 = 0) throws -> [UInt32] {
         let cond: String
         switch op {
@@ -49,8 +43,6 @@ extension CaseStore {
         }
     }
 
-    /// Posting lists of `key` restricted to the given value ids (or of every field when
-    /// `key` is nil), decoded.
     func postings(key: UInt32?, values: [UInt32]) throws -> [[UInt32]] {
         guard !values.isEmpty else { return [] }
         return try queryLock.withLock {
@@ -62,7 +54,7 @@ extension CaseStore {
                 }
             }
             if let key, values.count > 20_000 {
-                // Huge candidate sets: scan the field's postings and filter in memory.
+
                 let wanted = Set(values)
                 let st = try queryDB.prepare("SELECT n, ids, v FROM post WHERE k = ?")
                 st.bind(1, Int64(key))
@@ -90,7 +82,6 @@ extension CaseStore {
         }
     }
 
-    /// Every posting list of a field (for `exists`, group by and sort).
     public func allPostings(key: UInt32) throws -> [(value: UInt32, ids: [UInt32])] {
         try queryLock.withLock {
             let st = try queryDB.prepare("SELECT v, n, ids FROM post WHERE k = ?")
@@ -104,7 +95,6 @@ extension CaseStore {
         }
     }
 
-    /// Number of distinct values of a field.
     public func distinctValues(_ key: String) throws -> Int {
         guard let k = keyId(key) else { return 0 }
         return try queryLock.withLock {

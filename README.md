@@ -4,14 +4,26 @@
 
 # DayBookEvtxMacOS
 
-**English** · [Русский](README.ru.md) · [Documentation](https://thxstuck.github.io/DayBook/en/) ·
-[Download](https://github.com/thxStuck/DayBook/releases/latest)
+**English** · [Русский](README.ru.md) · [Documentation](docs/en/index.md)
 
 A native macOS app for viewing and analysing Windows event logs (`.evtx`), SIEM-style. Pick a folder
 with logs (for example `C/Windows/System32/winevt/logs` from a triage collection) — every file is
 parsed into a case, and you get fast search, click-to-filter, a timeline, a registry of hosts and
 users, logon sessions, process trees and Sigma detections. Linux systems are covered too: an extracted
 [UAC](https://github.com/tclahr/uac) collection becomes the same kind of case.
+
+## Search and Windows artifacts in 0.4
+
+Use **⌘F** and Enter for a literal search across indexed case values. It clears earlier filters and time bounds. Import an extracted Windows folder with artifacts enabled. Open the Windows artifacts section for per-file parser results and RegRipper reports. Use `./daybook tools install` to install pinned external tools privately. Requires Python 3.10+, Perl and .NET 10. SQLECmd uses an x64 runtime with Rosetta on Apple Silicon. SRUM and UAL use Dissect on macOS. [Formats and limitations in Russian](Agents/Windows.ru.md).
+
+ETL import preserves event headers, raw payloads and unverified printable strings. Run `./daybook tools install` again to add ETL to an existing parser installation. For an installed app, replace `./daybook` with `/Applications/DayBookEvtxMacOS.app/Contents/MacOS/daybook`. The ≈ marker identifies file modification times used when an event timestamp is unavailable.
+
+## AI Agents in 0.4
+
+Open a case, press ⌥⌘A and turn on local access. From this project run `./daybook status`,
+`./daybook event selected` or `./daybook query --scope current`. The bundled helper supports
+`daybook mcp` over stdio and offline queries with `--case PATH`.
+[Agent instructions](Agents/daybook/SKILL.md) · [CLI and MCP guide in Russian](Agents/CLI.ru.md).
 
 ## Features
 
@@ -31,8 +43,8 @@ users, logon sessions, process trees and Sigma detections. Linux systems are cov
 - **Logs** — one log at a time, like Windows Event Viewer.
 - **Registry of hosts, users and IPs** with links, **logon and RDP sessions**, **process trees**
   (Sysmon by ProcessGuid, Security 4688 by PID — the heuristic is marked).
-- **Sigma detections**: 2,933 bundled SigmaHQ and Hayabusa rules for Windows and Linux plus your own rules
-  folder; **Update Sigma Rules** checks GitHub for a newer SigmaHQ release and Hayabusa commit, downloads
+- **Sigma detections**: 2,933 bundled SigmaHQ and Hayabusa rules for Windows and Linux, 49 built-in rules
+  for AD CS abuse (ESC1–ESC16) plus your own rules folder; **Update Sigma Rules** checks GitHub for a newer SigmaHQ release and Hayabusa commit, downloads
   them (SHA-256 checked) and installs the new set. Every rule becomes DQL you can see and run by hand;
   unsupported rules are listed with the reason.
 - **Export** to CSV, CSV for Excel (formula-safe), JSON Lines and XLSX — time in the chosen zone and
@@ -49,7 +61,7 @@ Source files are opened read-only and never modified.
 
 ## Download
 
-The ready build for Apple Silicon is in [Releases](https://github.com/thxStuck/DayBook/releases/latest).
+The ready build for Apple Silicon is in Releases.
 Unzip it and move `DayBookEvtxMacOS.app` to Applications.
 
 The app is signed locally (ad hoc) and is not notarized by Apple, which needs a paid Developer ID.
@@ -67,7 +79,7 @@ Language. Help → DayBookEvtxMacOS Help opens the full documentation offline.
 
 ```bash
 scripts/build.sh
-open build/DayBookEvtxMacOS.app
+open build/0.4/DayBookEvtxMacOS.app
 ```
 
 Or open `DayBookEvtxMacOS.xcodeproj` in Xcode and press ⌘R. If `xcode-select` points to the Command
@@ -76,7 +88,7 @@ Line Tools, the script uses `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Deve
 ## Documentation
 
 Full documentation in English and Russian is at
-[thxstuck.github.io/DayBook](https://thxstuck.github.io/DayBook/en/): cases and
+[Documentation](docs/en/index.md): cases and
 import, working with events, the complete DQL reference, entities, sessions and processes, Sigma
 detections, export, how the app works, FAQ. The page sources are in [`docs/`](docs/).
 

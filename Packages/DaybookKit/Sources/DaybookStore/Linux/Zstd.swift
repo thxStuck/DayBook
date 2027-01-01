@@ -1,8 +1,5 @@
 import Foundation
 
-/// Zstandard decoder (RFC 8878) for compressed journald values; Apple's Compression has no zstd.
-/// Decodes standard frames (raw, RLE and compressed blocks, Huffman literals, FSE sequences); no
-/// dictionaries. Returns nil on any inconsistency rather than guessing.
 enum Zstd {
     struct Corrupt: Error {}
 
@@ -10,12 +7,9 @@ enum Zstd {
         try? input.withUnsafeBufferPointer { try decode($0) }
     }
 
-    // MARK: Bit streams
-
-    /// Forward little-endian bit reader (FSE table descriptions).
     struct ForwardBits {
         let b: UnsafeBufferPointer<UInt8>
-        var bit: Int   // absolute bit position
+        var bit: Int
 
         mutating func read(_ n: Int) throws -> Int {
             guard n > 0 else { return 0 }
@@ -30,15 +24,13 @@ enum Zstd {
         }
 
         mutating func rewind(_ n: Int) { bit -= n }
-        /// Byte offset after aligning to a whole byte.
+
         var alignedByte: Int { (bit + 7) >> 3 }
     }
 
-    /// Backward bit reader (Huffman, FSE and sequence streams): starts after the final 1-bit of the
-    /// last byte; reading past the start yields zeros (the format relies on it).
     struct BackwardBits {
-        let b: UnsafeBufferPointer<UInt8>   // the stream's bytes
-        var offset: Int                     // bits still unread
+        let b: UnsafeBufferPointer<UInt8>
+        var offset: Int
 
         init(_ b: UnsafeBufferPointer<UInt8>) throws {
             guard let last = b.last, last != 0 else { throw Corrupt() }
@@ -71,8 +63,6 @@ enum Zstd {
 
     static func highBit(_ x: Int) -> Int { x <= 0 ? -1 : (Int.bitWidth - 1 - x.leadingZeroBitCount) }
 
-    // MARK: FSE
-
     struct FSETable {
         var accuracy: Int
         var symbols: [UInt8]
@@ -88,7 +78,6 @@ enum Zstd {
             self.base = base
         }
 
-        /// Table from normalised counts (-1 = "less than 1").
         init(counts: [Int], accuracy: Int) throws {
             let size = 1 << accuracy
             var symbols = [UInt8](repeating: 0, count: size)
@@ -121,7 +110,6 @@ enum Zstd {
             self.init(accuracy: accuracy, symbols: symbols, bits: bits, base: base)
         }
 
-        /// Reads a table description (forward bits); returns the table and the bytes used.
         static func read(_ b: UnsafeBufferPointer<UInt8>, maxAccuracy: Int, maxSymbols: Int) throws -> (FSETable, Int) {
             var r = ForwardBits(b: b, bit: 0)
             let accuracy = try r.read(4) + 5
@@ -165,15 +153,12 @@ enum Zstd {
     }
 }
 
-// MARK: Huffman literals
-
 extension Zstd {
     struct HuffmanTable {
         var maxBits: Int
         var symbols: [UInt8]
         var bits: [UInt8]
 
-        /// Reads a Huffman tree description; returns the table and the bytes used.
         static func read(_ b: UnsafeBufferPointer<UInt8>) throws -> (HuffmanTable, Int) {
             guard let header = b.first else { throw Corrupt() }
             var weights: [Int] = []
@@ -205,7 +190,7 @@ extension Zstd {
                     if r.overflowed { weights.append(Int(s1.peek(table))); break }
                 }
             }
-            // The last symbol's weight is implied: it completes the sum to a power of two.
+
             var sum = 0
             for w in weights where w > 0 {
                 guard w <= 12 else { throw Corrupt() }
@@ -250,12 +235,11 @@ extension Zstd {
         }
     }
 
-    /// Literals section of a compressed block; returns the literals and the bytes used.
     static func literals(_ b: UnsafeBufferPointer<UInt8>, huffman: inout HuffmanTable?) throws -> ([UInt8], Int) {
         guard let b0 = b.first.map(Int.init) else { throw Corrupt() }
         let type = b0 & 3, sizeFormat = (b0 >> 2) & 3
         func byte(_ i: Int) throws -> Int { guard i < b.count else { throw Corrupt() }; return Int(b[i]) }
-        if type <= 1 {   // raw / RLE
+        if type <= 1 {
             var size: Int, header: Int
             switch sizeFormat {
             case 0, 2: size = b0 >> 3; header = 1
@@ -268,7 +252,7 @@ extension Zstd {
             }
             return ([UInt8](repeating: UInt8(try byte(header)), count: size), header + 1)
         }
-        // Compressed (2) or treeless (3, the previous table).
+
         var regenerated: Int, compressed: Int, header: Int, streams = 4
         switch sizeFormat {
         case 0, 1:
@@ -313,8 +297,6 @@ extension Zstd {
     }
 }
 
-// MARK: Sequences, blocks, frames
-
 extension Zstd {
     static let llBase: [Int] = Array(0...15) + [16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]
     static let llBits: [Int] = Array(repeating: 0, count: 16) + [1, 1, 1, 1, 2, 2, 3, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -325,7 +307,6 @@ extension Zstd {
                             1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1]
     static let ofDefault = [1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1]
 
-    /// Tables kept between the blocks of a frame (repeat modes, treeless literals).
     struct FrameState {
         var huffman: HuffmanTable?
         var ll: FSETable?, of: FSETable?, ml: FSETable?
@@ -385,7 +366,7 @@ extension Zstd {
             let matchLength = mlBase[mlCode] + Int(r.read(mlBits[mlCode]))
             let literalLength = llBase[llCode] + Int(r.read(llBits[llCode]))
             if i < count - 1 { sl.update(ll, &r); sm.update(ml, &r); so.update(of, &r) }
-            // Repeat offsets (RFC 8878 §3.1.1.5).
+
             var offset: Int
             if offsetValue > 3 {
                 offset = offsetValue - 3
@@ -418,7 +399,7 @@ extension Zstd {
         while p + 4 <= b.count {
             let magic = UInt32(b[p]) | UInt32(b[p + 1]) << 8 | UInt32(b[p + 2]) << 16 | UInt32(b[p + 3]) << 24
             p += 4
-            if magic & 0xFFFF_FFF0 == 0x184D_2A50 {   // skippable frame
+            if magic & 0xFFFF_FFF0 == 0x184D_2A50 {
                 guard p + 4 <= b.count else { throw Corrupt() }
                 let n = Int(b[p]) | Int(b[p + 1]) << 8 | Int(b[p + 2]) << 16 | Int(b[p + 3]) << 24
                 p += 4 + n
@@ -428,9 +409,9 @@ extension Zstd {
             let fhd = Int(b[p]); p += 1
             let fcsFlag = fhd >> 6, single = fhd & 0x20 != 0, checksum = fhd & 0x04 != 0, dictFlag = fhd & 3
             guard fhd & 0x08 == 0 else { throw Corrupt() }
-            if !single { p += 1 }                                     // window descriptor
-            guard dictFlag == 0 else { throw Corrupt() }               // dictionaries are not supported
-            p += [single ? 1 : 0, 2, 4, 8][fcsFlag]                   // frame content size (not needed)
+            if !single { p += 1 }
+            guard dictFlag == 0 else { throw Corrupt() }
+            p += [single ? 1 : 0, 2, 4, 8][fcsFlag]
             var state = FrameState()
             var last = false
             while !last {

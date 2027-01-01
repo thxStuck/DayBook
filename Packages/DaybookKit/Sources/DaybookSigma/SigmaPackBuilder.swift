@@ -2,15 +2,12 @@ import CryptoKit
 import DaybookStore
 import Foundation
 
-/// Builds the rule pack (`rules.json`) from the SigmaHQ release archive and the Hayabusa rules
-/// archive — what scripts/pack_rules.py did, now also inside the app for "Update Sigma rules".
-/// Every rule keeps its original YAML and path; licences (DRL 1.1) and versions are recorded.
 public enum SigmaPackBuilder {
     public struct Archive: Sendable {
         public var data: Data
-        /// Release tag (SigmaHQ) or commit (Hayabusa) the archive was taken from.
+
         public var version: String
-        /// Publication time of the release / commit (ISO 8601), when known.
+
         public var published: String?
         public var url: String
 
@@ -29,7 +26,6 @@ public enum SigmaPackBuilder {
 
     static func sha256(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
 
-    /// Product of a rule from its folder or its `logsource: product:` line.
     static func product(_ path: String, _ text: String) -> String? {
         if path.hasPrefix("rules/windows/") { return "windows" }
         if path.hasPrefix("rules/linux/") { return "linux" }
@@ -45,7 +41,7 @@ public enum SigmaPackBuilder {
         var summary = Summary()
         var rules: [[String: String]] = []
         let zip = try ZipReader(sigma.data)
-        var picked: [(String, String, String)] = []   // path, yaml, product
+        var picked: [(String, String, String)] = []
         var label = sigma.version
         for e in zip.entries {
             if e.name == "version.txt" {
@@ -76,7 +72,7 @@ public enum SigmaPackBuilder {
             let hz = try ZipReader(hayabusa.data)
             var hrules: [(String, String)] = []
             for e in hz.entries {
-                // "hayabusa-rules-<sha>/hayabusa/…" → "hayabusa/…"
+
                 let parts = e.name.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
                 guard parts.count == 2 else { continue }
                 let rel = String(parts[1])

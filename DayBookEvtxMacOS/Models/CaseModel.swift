@@ -6,20 +6,21 @@ import Foundation
 import Observation
 
 struct FacetSection: Identifiable {
-    let id: String          // key
+    let id: String
     let title: String
     let values: [FacetValue]
-    /// Number of distinct values of the field (the list may show only the top ones).
+
     let total: Int
 }
 
 enum MainMode: String, CaseIterable, Identifiable {
-    case events, timeline, logs, system, detections, hosts, users, ips, sessions, processes
+    case events, timeline, logs, artifacts, system, detections, hosts, users, ips, sessions, processes
     var id: String { rawValue }
     var title: String {
         switch self {
         case .events: String(localized: "События")
         case .timeline: String(localized: "Таймлайн")
+        case .artifacts: String(localized: "Артефакты Windows")
         case .logs: String(localized: "Журналы")
         case .hosts: String(localized: "Хосты")
         case .users: String(localized: "Пользователи")
@@ -34,6 +35,7 @@ enum MainMode: String, CaseIterable, Identifiable {
         switch self {
         case .events: "list.bullet.rectangle"
         case .timeline: "calendar.day.timeline.left"
+        case .artifacts: "archivebox"
         case .logs: "doc.text.magnifyingglass"
         case .detections: "shield.lefthalf.filled"
         case .hosts: "desktopcomputer"
@@ -55,28 +57,62 @@ enum MainMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// State of one opened case: query + chip filters + time window → result, groups,
-/// histogram, selection and details.
 @Observable
 final class CaseModel {
+    let agent = AgentSession()
+    private(set) var groupPending = false
+    private(set) var agentSelection: String?
+    private var agentBase: ResultSet?
+    func refreshAgentNotes() {
+        loadTags()
+        displayGeneration += 1
+        viewerStorage?.refreshAgentNotes()
+    }
+    func showAgentSelection(_ name:String, ids:[UInt32]) {
+        mode = .events
+        agentSelection = name
+        agentBase = ResultSet(list:ids)
+        filters = []
+        timeFrom = nil
+        timeTo = nil
+        select(nil)
+        runQuery(text:"")
+    }
+    func agentFocus(_ id: UInt32) {
+        mode = .events
+        showDetails = true
+        if querying || rows.index(of:id) == nil {
+            cancelQuery()
+            groupTask?.cancel()
+            groupPending = false
+            filters = []
+            timeFrom = nil
+            timeTo = nil
+            agentBase = nil
+            agentSelection = nil
+            queryText = ""
+            let all = ResultSet(range:0..<UInt32(store.eventCount))
+            apply(DQLResult(events:all),histogram:HistogramBuilder.build(store:store,events:all,fullRange:histogramFullRange),query:"")
+        }
+        jump(to:id)
+    }
+
     let store: CaseStore
     let url: URL
     var title: String { url.deletingPathExtension().lastPathComponent }
     var isLinux: Bool { store.platform == .linux }
-    /// Sections of the main window; Linux cases add "System" (the collection's own data).
+
     var modes: [MainMode] {
         isLinux ? [.events, .timeline, .logs, .system, .detections, .hosts, .users, .ips, .sessions, .processes]
             : MainMode.allCases.filter { $0 != .system }
     }
 
-    // Inputs
     var queryText = ""
     private(set) var appliedQuery = ""
     private(set) var filters: [FieldFilter] = []
     private(set) var timeFrom: Int64?
     private(set) var timeTo: Int64?
 
-    // Outputs
     private(set) var result: ResultSet
     private(set) var filtered: ResultSet
     private(set) var groupKeys: [String]?
@@ -94,9 +130,9 @@ final class CaseModel {
             }
         }
     }
-    /// Bumped whenever the result or its order changes (table reloads).
+
     private(set) var generation = 0
-    /// Bumped when only rendering changes (time zone, columns): visible cells refresh.
+
     private(set) var displayGeneration = 0
     private(set) var lastQueryMs: Double = 0
     private(set) var querying = false
@@ -143,20 +179,17 @@ final class CaseModel {
     }
     private(set) var analysisError: String?
 
-    /// Right-hand event details panel (events and timeline); opened by clicking an event.
     var showDetails = AppDefaults.store.object(forKey: "showDetails") as? Bool ?? true {
         didSet { AppDefaults.store.set(showDetails, forKey: "showDetails") }
     }
 
-    /// Log viewer ("Журналы"): a second model over the same case with its own query state,
-    /// so browsing one log does not touch the investigation in "События".
     let isViewer: Bool
-    /// Filters that define the viewer's scope (the selected log file); not shown as chips.
+
     private(set) var scopeFilters: [FieldFilter] = []
-    /// `@Source` label of the log shown in the viewer.
+
     private(set) var viewerLog: String?
     @ObservationIgnored private var viewerStorage: CaseModel?
-    /// The main model of a viewer: actions that open another section go there.
+
     @ObservationIgnored weak var owner: CaseModel?
     var logViewer: CaseModel {
         if let v = viewerStorage { return v }
@@ -166,7 +199,6 @@ final class CaseModel {
         return v
     }
 
-    /// Shows one log file in the viewer (newest events first, like Event Viewer).
     func showLog(_ label: String, query: String = "") {
         if label.hasPrefix(Self.channelPrefix) { showChannel(String(label.dropFirst(Self.channelPrefix.count)), query: query); return }
         viewerLog = label
@@ -174,7 +206,6 @@ final class CaseModel {
         runQuery(text: query)
     }
 
-    /// `viewerLog` of a whole log (a Linux log with its rotations) rather than one file.
     static let channelPrefix = "#log:"
 
     func showChannel(_ channel: String, query: String = "") {
@@ -183,12 +214,11 @@ final class CaseModel {
         runQuery(text: query)
     }
 
-    // Detections (Sigma rules evaluated against the case, stored in it)
     private(set) var detections: [DetectionRule]?
     private(set) var detectionMeta: [String: String] = [:]
     private(set) var detectionProgress: (done: Int, total: Int)?
     private(set) var detectionError: String?
-    /// Rules that matched the selected event.
+
     private(set) var eventDetections: [DetectionRule] = []
     var selectedDetection: Int64?
     @ObservationIgnored private var detectionCancel: CancelFlag?
@@ -201,7 +231,7 @@ final class CaseModel {
 
     private(set) var selectedId: UInt32?
     private(set) var detail: EventDetail?
-    /// Set to scroll the table to an event (token changes on every request).
+
     private(set) var scrollRequest: (id: UInt32, token: Int)?
     private(set) var tags: [UInt32: EventTag] = [:]
     @ObservationIgnored private var annotations: CaseAnnotations?
@@ -242,8 +272,6 @@ final class CaseModel {
         runQuery()
     }
 
-    // MARK: Bookmarks
-
     private func loadTags() {
         annotations = try? CaseAnnotations(store: store)
         tags = Dictionary(((try? annotations?.all()) ?? []).map { ($0.event, $0) }, uniquingKeysWith: { a, _ in a })
@@ -277,10 +305,11 @@ final class CaseModel {
         setTag(id, color: tags[id] == nil ? "red" : nil)
     }
 
-    /// Selects an event and scrolls to it; if the current filters hide it, they are reset.
     func jump(to id: UInt32) {
         if mode.kind != nil { mode = .events }
         if rows.index(of: id) == nil {
+            agentBase = nil
+            agentSelection = nil
             filters.removeAll()
             timeFrom = nil
             timeTo = nil
@@ -292,8 +321,6 @@ final class CaseModel {
     }
 
     var isGrouped: Bool { groupKeys != nil }
-
-    // MARK: Filters
 
     func addFilter(key: String, value: String, negated: Bool) {
         if filters.contains(where: { $0.key == key && $0.value == value && $0.negated == negated }) { return }
@@ -318,14 +345,14 @@ final class CaseModel {
         runQuery()
     }
 
-    /// Something narrows the events: a query, a filter or a time window.
     var hasSearch: Bool {
         !queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !filters.isEmpty
             || timeFrom != nil || timeTo != nil
     }
 
-    /// Clears the query, the filters and the time window («Сбросить всё», ⌘K).
     func resetSearch() {
+        agentSelection = nil
+        agentBase = nil
         filters.removeAll()
         timeFrom = nil
         timeTo = nil
@@ -345,7 +372,6 @@ final class CaseModel {
         runQuery()
     }
 
-    /// Display name of a filter key (`@Channel` → "Журнал").
     func keyTitle(_ key: String) -> String {
         switch key {
         case CaseSchema.SystemKey.channel: String(localized: "Журнал")
@@ -368,21 +394,23 @@ final class CaseModel {
         }
     }
 
-    // MARK: Query
-
     func runQuery(text: String? = nil) {
         if let text { queryText = text }
         queryTask?.cancel()
         queryCancel.set()
         let cancel = CancelFlag()
         queryCancel = cancel
+        groupTask?.cancel()
+        groupPending = false
+        let subset = agentBase
         let filters = scopeFilters + self.filters, query = queryText, store = self.store
         let zone = timeZone, from = timeFrom, to = timeTo, fullRange = histogramFullRange
         querying = true
         queryTask = Task { [weak self] in
             let outcome: Result<(DQLResult, Histogram?), Error> = await Task.detached(priority: .userInitiated) {
                 Result {
-                    let base = try store.evaluate(filters, from: from, to: to)
+                    var base = try store.evaluate(filters, from: from, to: to)
+                    if let subset { base = base.intersect(subset.list) }
                     var r: DQLResult
                     if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         r = DQLResult(events: base)
@@ -414,12 +442,16 @@ final class CaseModel {
     private func apply(_ r: DQLResult, histogram: Histogram?, query: String) {
         queryError = nil
         appliedQuery = query
+        if case let .text(text)? = try? DQLParser.parse(query).filter {
+            rows.literal = text
+        } else {
+            rows.literal = nil
+        }
         lastQueryMs = r.elapsedMs
         filtered = r.filtered
         result = r.events
         customOrder = r.customOrder
-        // Only an explicit `sort time` changes the order; otherwise the user's choice (or the
-        // viewer's newest-first default) is kept.
+
         if !r.customOrder && r.timeSort { ascending = !r.descending }
         groupKeys = r.groupKeys
         groups = r.groups
@@ -473,11 +505,9 @@ final class CaseModel {
         querying = false
     }
 
-    // MARK: Groups
-
-    /// Shows the events of one group (like the left panel of a SIEM).
     func selectGroup(_ g: DQLGroupRow?) {
         selectedGroup = g
+        groupPending = g != nil && groupKeys != nil
         groupTask?.cancel()
         guard let g, let keys = groupKeys else {
             result = filtered
@@ -498,14 +528,15 @@ final class CaseModel {
                 }
                 return r
             }.value
-            guard let self, !Task.isCancelled, let ids, self.selectedGroup == g else { return }
+            guard let self, !Task.isCancelled, self.selectedGroup == g else { return }
+            self.groupPending = false
+            guard let ids else { return }
             self.result = ids
             self.resetRows()
             self.generation += 1
         }
     }
 
-    /// Turns a group into permanent chips and leaves group mode.
     func drillDown(_ g: DQLGroupRow) {
         guard let keys = groupKeys else { return }
         for (k, v) in zip(keys, g.values) where v != "—" {
@@ -522,16 +553,10 @@ final class CaseModel {
             .trimmingCharacters(in: .whitespaces)
     }
 
-    // MARK: Selection
-
     func select(_ id: UInt32?) {
         guard id != selectedId else { return }
         selectedId = id
-        // Fields come from the case and appear at once. XML and raw bytes are re-read from the
-        // source file, which can be slow or unreachable (network share, sleeping disk, a pending
-        // macOS privacy prompt); the panel shows that state instead of waiting. Answers for an
-        // older selection are dropped. GCD threads rather than the Swift task pool: an open()
-        // that hangs must not take a pool thread the UI depends on.
+
         if let id {
             let store = self.store
             Task { [weak self] in
@@ -550,8 +575,6 @@ final class CaseModel {
             .sorted { ($0.levelRank, $1.title) > ($1.levelRank, $0.title) } ?? []
     }
 
-    // MARK: Columns
-
     func addColumn(field: String) {
         guard !columns.contains(where: { $0.kind == .field(field) }) else { return }
         let at = columns.firstIndex(where: { $0.kind == .summary }) ?? columns.count
@@ -564,8 +587,6 @@ final class CaseModel {
     }
 
     func removeColumn(id: String) { columns.removeAll { $0.id == id && $0.kind != .time } }
-
-    // MARK: Export
 
     func export(_ format: ExportFormat) {
         let panel = NSSavePanel()
@@ -581,7 +602,7 @@ final class CaseModel {
         let zone = timeZone
         let exporter = CaseExporter(store: store, format: format, fields: fields,
                                     zoneLabel: zone.headerLabel(at: nil)) { ft in TimeFormatter(zone: zone).string(ft) }
-        // What produced this result (shown on the XLSX "export info" sheet).
+
         let fmt = formatter
         var info: [(String, String)] = [(String(localized: "Запрос DQL"), appliedQuery.isEmpty ? "—" : appliedQuery)]
         let active = filters.filter(\.enabled)
@@ -609,8 +630,6 @@ final class CaseModel {
             else { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }
     }
-
-    // MARK: Sessions and process trees (computed on demand)
 
     func loadSessions() {
         guard sessions == nil else { return }
@@ -643,8 +662,6 @@ final class CaseModel {
         }
     }
 
-    // MARK: Detections
-
     func loadDetections() {
         let store = self.store
         Task { [weak self] in
@@ -667,10 +684,10 @@ final class CaseModel {
         }
     }
 
-    /// Evaluates the bundled rules (and the custom folder, if set) against the case and
-    /// stores the results in it, replacing the previous run.
-    func runDetections() {
+    private(set) var agentScanID: UUID?
+    func runDetections(agentID:UUID? = nil) {
         guard detectionProgress == nil else { return }
+        agentScanID = agentID
         let cancel = CancelFlag()
         detectionCancel = cancel
         detectionProgress = (0, 0)
@@ -684,13 +701,14 @@ final class CaseModel {
                 return Result {
                     let set = try RuleLibrary.load(customFolder: folder)
                     return try SigmaRunner.run(store: store, rules: set, progress: { done, total in
-                        Task { @MainActor in self?.detectionProgress = (done, total) }
+                        Task { @MainActor in if self?.detectionCancel === cancel { self?.detectionProgress = (done, total) } }
                     }, isCancelled: { cancel.isSet })
                 }
             }
             guard let self else { return }
             self.detectionProgress = nil
             self.detectionCancel = nil
+            self.agentScanID = nil
             switch outcome {
             case .success: self.loadDetections()
             case let .failure(e) where !(e is CancellationError):
@@ -702,7 +720,6 @@ final class CaseModel {
 
     func cancelDetections() { detectionCancel?.set() }
 
-    /// DQL for the events of one rule (stable rule id when it has one).
     static func detectionQuery(_ r: DetectionRule) -> String {
         let v = r.ruleId.isEmpty ? r.title : r.ruleId
         return "rule = \"" + v.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
@@ -718,11 +735,9 @@ final class CaseModel {
         mode = .detections
     }
 
-    /// A jump from another screen (an entity, session, process, rule or log) starts a new search
-    /// in the events view. The query, filters and time window left from earlier work would
-    /// silently narrow it: a rule query left from «Детекты» hid every event of an IP. Earlier
-    /// queries stay in the query history.
     private func newSearch(timeline: Bool, filters: [FieldFilter] = [], query: String = "") {
+        agentBase = nil
+        agentSelection = nil
         self.filters = filters
         timeFrom = nil
         timeTo = nil
@@ -730,32 +745,31 @@ final class CaseModel {
         runQuery(text: query)
     }
 
-    /// Runs a query as a new search in the events table (analysis screens, rules).
     func showQuery(_ q: String, timeline: Bool = false) {
         if let owner { owner.showQuery(q, timeline: timeline); return }
         newSearch(timeline: timeline, query: q)
     }
 
-    /// One log file in the events view with the viewer's level and DQL filter, as a new search.
+    func showArtifact(_ path: String) {
+        if let owner { owner.showArtifact(path); return }
+        newSearch(timeline: false, filters: [FieldFilter(key: "ArtifactSource", value: path)])
+    }
+
     func showSource(_ name: String, query: String) {
         if let owner { owner.showSource(name, query: query); return }
         newSearch(timeline: false, filters: [FieldFilter(key: CaseSchema.SystemKey.source, value: name)], query: query)
     }
 
-    /// A whole log (all its rotations) as a new search in "Events".
     func showChannelInEvents(_ channel: String, query: String) {
         if let owner { owner.showChannelInEvents(channel, query: query); return }
         newSearch(timeline: false, filters: [FieldFilter(key: CaseSchema.SystemKey.channel, value: channel)], query: query)
     }
 
-    /// DQL time literal in UTC (exact, independent of the display zone).
     static func utcLiteral(_ ft: Int64) -> String { "\"" + FileTime.iso8601(ft) + "\"" }
 
-    /// Events of one logon session: same host, the logon id in any logon-id field, inside
-    /// the session's time span. Only fields present in the case are used.
     func sessionQuery(_ s: LogonSession) -> String {
         if isLinux {
-            // Linux: what the user and the terminal did while the session lasted.
+
             let user = s.user.split(separator: "\\").last.map(String.init) ?? s.user
             let tty = s.logonId.components(separatedBy: " · ").first ?? s.logonId
             var q = "host = \"\(s.host)\" and (TargetUserName = \"\(user)\" or SubjectUserName = \"\(user)\" or Terminal = \"\(tty)\")"
@@ -770,21 +784,18 @@ final class CaseModel {
         return q
     }
 
-    /// Events of one process: by ProcessGuid (Sysmon) or by PID within its lifetime (4688).
     func processQuery(_ n: ProcessNode) -> String? {
         if let guid = n.guid {
             let fields = ["ProcessGuid", "ParentProcessGuid", "SourceProcessGuid", "TargetProcessGuid"].filter { store.keyId($0) != nil }
             return fields.map { "\($0) = \"\(guid)\"" }.joined(separator: " or ")
         }
         guard let pid = n.pid, let start = n.start else { return nil }
-        // Linux audit: the process's own records (pid) and those of its children (ppid).
+
         let fields = (isLinux ? ["pid", "ppid"] : ["NewProcessId", "ProcessId"]).filter { store.keyId($0) != nil }
         var q = "host = \"\(n.host)\" and (\(fields.map { "\($0) = \(pid)" }.joined(separator: " or "))) and time >= \(Self.utcLiteral(start))"
         if let end = n.end { q += " and time <= \(Self.utcLiteral(end))" }
         return q
     }
-
-    // MARK: Entities (hosts, users, IPs)
 
     func loadEntities(_ kind: EntityKind) {
         guard entities[kind] == nil else { return }
@@ -813,7 +824,6 @@ final class CaseModel {
         }
     }
 
-    /// Value used in an entity filter chip (resolvable by `CaseStore.entityIds`).
     static func filterValue(_ e: EntityInfo) -> String {
         switch e.kind {
         case .host, .ip: e.key
@@ -829,8 +839,6 @@ final class CaseModel {
         }
     }
 
-    /// Every event of the given entities (all roles at once) as a new search: a jump from the
-    /// host, user and IP screens.
     func showEvents(of entities: [EntityInfo], negated: Bool = false, timeline: Bool = false) {
         if let owner { owner.showEvents(of: entities, negated: negated, timeline: timeline); return }
         newSearch(timeline: timeline, filters: entities.map {
@@ -838,14 +846,11 @@ final class CaseModel {
         })
     }
 
-    /// Narrows the current search to an entity (sidebar clicks in the events view).
     func filterEvents(by e: EntityInfo, negated: Bool = false, timeline: Bool = false) {
         if let owner { owner.filterEvents(by: e, negated: negated, timeline: timeline); return }
         addFilter(key: Self.filterKey(e.kind), value: Self.filterValue(e), negated: negated)
         mode = timeline ? .timeline : .events
     }
-
-    // MARK: Facets (global counts for the sidebar)
 
     private func loadFacets() {
         let store = self.store

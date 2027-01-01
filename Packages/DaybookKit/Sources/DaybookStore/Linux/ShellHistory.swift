@@ -1,14 +1,9 @@
 import EvtxCore
 import Foundation
 
-/// Shell and REPL histories from home folders. bash keeps `#<epoch>` before each command when
-/// HISTTIMEFORMAT is set, zsh's extended format `: <epoch>:<seconds>;command`, fish a YAML-like
-/// `- cmd: …` / `  when: <epoch>`. Commands without a time get the file's modification time
-/// (flag timeFromFile) or, next to timed ones, the time of the nearest timed command.
 struct ShellHistoryFormat: TextLogFormat {
     let name: String
 
-    /// History kind of a file, by its name; nil for other files.
     static func kind(of path: String) -> String? {
         let base = (path as NSString).lastPathComponent
         switch base {
@@ -21,7 +16,6 @@ struct ShellHistoryFormat: TextLogFormat {
         }
     }
 
-    /// The program a history belongs to: `.mysql_history` → mysql, `.zsh_history` → zsh.
     static func shell(_ path: String) -> String {
         let base = (path as NSString).lastPathComponent
         if base == "fish_history" { return "fish" }
@@ -29,7 +23,6 @@ struct ShellHistoryFormat: TextLogFormat {
         return String(base.dropFirst().split(separator: "_").first ?? "sh")
     }
 
-    /// Owner of a home-folder file: `/root/…` → root, `/home/alice/…` → alice.
     static func owner(_ path: String) -> String? {
         let parts = path.split(separator: "/")
         if parts.first == "root" { return "root" }
@@ -42,7 +35,6 @@ struct ShellHistoryFormat: TextLogFormat {
         return Int64(s.dropFirst())
     }
 
-    /// `: 1790000000:0;command`
     static func zshEntry(_ s: String) -> (time: Int64, command: Substring)? {
         guard s.hasPrefix(": "), let colon = s.dropFirst(2).firstIndex(of: ":"), let semi = s.firstIndex(of: ";"),
               let t = Int64(s[s.index(s.startIndex, offsetBy: 2)..<colon]) else { return nil }

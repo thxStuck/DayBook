@@ -1,4 +1,5 @@
 import AppKit
+import DaybookSigma
 import DaybookStore
 import SwiftUI
 
@@ -205,7 +206,7 @@ struct DetectionsView: View {
             }.width(min: 140, ideal: 360)
             TableColumn("Событий", value: \.hits) { r in Text(r.hits > 0 ? "\(r.hits)" : "—").monospacedDigit() }.width(min: 45, ideal: 70)
             TableColumn("Хостов", value: \.hosts) { r in Text(r.hosts > 0 ? "\(r.hosts)" : "").monospacedDigit() }.width(min: 35, ideal: 55)
-            // Rule author next to every match (Detection Rule License 1.1).
+
             TableColumn("Автор", value: \.author).width(min: 70, ideal: 170)
             TableColumn("Первое", value: \.first) { r in Text(r.r.firstTs.map { fmt.string($0) } ?? "").monospacedDigit() }.width(min: 80, ideal: 165)
             TableColumn("Последнее", value: \.last) { r in Text(r.r.lastTs.map { fmt.string($0) } ?? "").monospacedDigit() }.width(min: 80, ideal: 165)
@@ -252,14 +253,13 @@ struct DetectionsView: View {
         .padding(.vertical, 4)
     }
 
-    /// The pack in use: versions of SigmaHQ and Hayabusa, downloaded or bundled.
     static var packLabel: String {
-        guard let info = RuleUpdater.shared.installed else { return String(localized: "Правила: SigmaHQ, Hayabusa — DRL 1.1") }
+        let own = "; " + BuiltinRules.source + " " + BuiltinRules.version
+        guard let info = RuleUpdater.shared.installed else { return String(localized: "Правила: SigmaHQ, Hayabusa — DRL 1.1") + own }
         let parts = info.sources.map { "\($0.name) \(RuleUpdateView.version($0))" }.joined(separator: ", ")
-        return (info.installed ? String(localized: "Правила (скачаны): ") : String(localized: "Правила (встроенные): ")) + parts + " — DRL 1.1"
+        return (info.installed ? String(localized: "Правила (скачаны): ") : String(localized: "Правила (встроенные): ")) + parts + " — DRL 1.1" + own
     }
 
-    /// Matched rules (with authors, as DRL 1.1 requires) for a report, times in the display zone and UTC.
     private func exportRules(excel: Bool) {
         let rules = (model.detections ?? []).filter { $0.hits > 0 }
             .sorted { ($0.levelRank, $0.hits) > ($1.levelRank, $1.hits) }
@@ -289,8 +289,6 @@ struct DetectionsView: View {
     }
 }
 
-/// Everything known about one rule: attribution (DRL 1.1), why it did or did not run, how it
-/// was translated, and its hits.
 struct RuleCard: View {
     let model: CaseModel
     let rule: DetectionRule
@@ -328,7 +326,7 @@ struct RuleCard: View {
                 Text("·").foregroundStyle(.secondary)
                 Text(rule.source).font(.caption).foregroundStyle(.secondary)
             }
-            // Attribution required by the Detection Rule License 1.1.
+
             Text("Автор: \(rule.author ?? String(localized: "не указан"))").font(.callout).textSelection(.enabled)
             Text("\(rule.path) · id \(rule.ruleId.isEmpty ? "—" : rule.ruleId)")
                 .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -432,7 +430,6 @@ struct RuleCard: View {
         .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
     }
 
-    /// attack.t1059.001 → https://attack.mitre.org/techniques/T1059/001/
     static func attackURL(_ tag: String) -> URL? {
         let t = tag.lowercased()
         guard t.hasPrefix("attack.t") else { return nil }
@@ -444,7 +441,6 @@ struct RuleCard: View {
     }
 }
 
-/// Rule sets, versions, links and the Detection Rule License text.
 struct RuleLicensesView: View {
     let meta: [String: String]
     let close: () -> Void

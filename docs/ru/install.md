@@ -20,7 +20,7 @@ nav_order: 2
 
 ## Установка готовой сборки
 
-1. Откройте [последний релиз](https://github.com/thxStuck/DayBook/releases/latest) и скачайте
+1. Откройте последний релиз и скачайте
    архив `DayBookEvtxMacOS-<версия>-arm64.zip`.
 2. Распакуйте архив и перенесите `DayBookEvtxMacOS.app` в «Программы».
 3. Если хотите проверить архив, сравните его SHA-256 со значением в описании релиза:
@@ -84,23 +84,19 @@ defaults delete app.daybook.evtx AppleLanguages
 
 - **«Справка» → «Справка DayBookEvtxMacOS»** (⌘?) открывает эту документацию в системном окне
   справки — без интернета. Поле поиска в меню «Справка» ищет и по ней.
-- В том же меню — документация на сайте, справочник DQL на сайте, «Сообщить об ошибке…» и страница
-  проекта на GitHub.
-- **DayBookEvtxMacOS → О программе DayBookEvtxMacOS** — версия, ссылки и сторонние компоненты
+- **DayBookEvtxMacOS → О программе DayBookEvtxMacOS** — версия и сторонние компоненты
   с их лицензиями.
 
 ## Сборка из исходников
 
 ```bash
-git clone https://github.com/thxStuck/DayBook.git
-cd DayBook
 scripts/build.sh
-open build/DayBookEvtxMacOS.app
+open build/0.4/DayBookEvtxMacOS.app
 ```
 
 Скрипт собирает:
 
-- приложение в режиме Release — `build/DayBookEvtxMacOS.app`;
+- приложение в режиме Release — `build/0.4/DayBookEvtxMacOS.app`;
 - утилиту командной строки — `Packages/DaybookKit/.build/release/evtxdump`
   (см. [Экспорт и командная строка](export-cli.html)).
 

@@ -6,16 +6,12 @@ public enum CaseSchema {
     public static let timestampsName = "ts.bin"
     public static let manifestName = "manifest.json"
 
-    /// Kinds stored in `str.kind`.
     public enum StrKind {
         public static let text: Int64 = 0
-        public static let binary: Int64 = 1   // hex dumps: not full-text indexed
-        public static let name: Int64 = 2     // field names
+        public static let binary: Int64 = 1
+        public static let name: Int64 = 2
     }
 
-    /// Virtual field names for System properties; they get posting lists like EventData
-    /// fields, so `Channel = "Security"` and `TargetUserName = "x"` share one engine.
-    /// The `@` prefix cannot occur in XML element or attribute names.
     public enum SystemKey {
         public static let eventId = "@EventID"
         public static let channel = "@Channel"
@@ -27,7 +23,7 @@ public enum CaseSchema {
         public static let task = "@Task"
         public static let opcode = "@Opcode"
         public static let flag = "@Flag"
-        /// System/Keywords as Windows renders it (0x8020000000000000 = audit success).
+
         public static let keywords = "@Keywords"
         public static let all = [eventId, channel, provider, computer, level, user, source, task, opcode, flag, keywords]
     }
@@ -73,10 +69,8 @@ public enum CaseSchema {
     """
 }
 
-/// Stable string keys used by the case database.
 public enum StringKey {
-    /// FNV-1a 64 over the lowercased UTF-8 (ASCII fast path). Stable across runs, so it is
-    /// stored in `str.hl` for case-insensitive equality lookups (verified against `s`).
+
     public static func lowerHash(_ s: String) -> Int64 {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325
         var ascii = true
@@ -92,7 +86,6 @@ public enum StringKey {
         return Int64(bitPattern: h)
     }
 
-    /// Integer value of decimal ("-12") or hex ("0x1F") text, for numeric comparisons.
     public static func number(_ s: String) -> Int64? {
         let u = s.utf8
         guard !u.isEmpty, u.count <= 20 else { return nil }
@@ -104,8 +97,6 @@ public enum StringKey {
     }
 }
 
-/// Assigns dense ids to strings during import (single writer thread). Long strings are
-/// keyed by a 128-bit digest so that megabyte script blocks are not kept in memory.
 final class Interner {
     private struct Digest: Hashable { let a: Int; let b: Int }
     private var small: [String: UInt32] = [:]

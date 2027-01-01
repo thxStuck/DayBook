@@ -1,8 +1,5 @@
 import Foundation
 
-/// One-line human-readable description of key DFIR events (the "text" column of a
-/// SIEM), built from the event's fields. Codes are translated: logon types, NTSTATUS
-/// failure reasons, Kerberos encryption types and `%%NNNN` parameter messages.
 public enum EventDescriber {
     public typealias Fields = (String) -> String?
 
@@ -168,7 +165,7 @@ public enum EventDescriber {
 
     static func memberName(_ s: String?) -> String? {
         guard let s, s != "-" else { return nil }
-        // "CN=Ivan Petrov,OU=…" → "Ivan Petrov"
+
         if s.hasPrefix("CN="), let comma = s.firstIndex(of: ",") { return String(s.dropFirst(3)[..<comma]) }
         return s
     }
@@ -191,7 +188,6 @@ public enum EventDescriber {
         }
     }
 
-    /// NTSTATUS codes seen in 4625 / 4776 failures.
     public static func ntStatus(_ code: String) -> String? {
         switch code.lowercased() {
         case "0x0": String(localized: "успешно")
@@ -243,7 +239,6 @@ public enum EventDescriber {
         }
     }
 
-    /// `%%NNNN` parameter messages (msobjs.dll) used by Security events.
     public static let parameterMessages: [String: String] = [
         "%%1537": "DELETE", "%%1538": "READ_CONTROL", "%%1539": "WRITE_DAC", "%%1540": "WRITE_OWNER",
         "%%1541": "SYNCHRONIZE", "%%1542": "ACCESS_SYS_SEC",
@@ -257,7 +252,6 @@ public enum EventDescriber {
         "%%4421": "Execute/Traverse", "%%4422": "DeleteChild", "%%4423": "ReadAttributes", "%%4424": "WriteAttributes",
     ]
 
-    /// Replaces every `%%NNNN` token in `s` with its text, when known.
     public static func param(_ s: String) -> String {
         guard s.contains("%%") else { return s }
         var out = s

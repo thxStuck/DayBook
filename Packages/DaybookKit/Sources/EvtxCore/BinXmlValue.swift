@@ -1,6 +1,5 @@
 import Foundation
 
-/// BinXML value types (MS-EVEN6 2.2.13 / EVT_VARIANT_TYPE).
 public enum ValueType {
     public static let null: UInt8 = 0x00
     public static let string: UInt8 = 0x01
@@ -29,7 +28,6 @@ public enum ValueType {
     public static let evtXml: UInt8 = 0x23
     public static let arrayFlag: UInt8 = 0x80
 
-    /// Fixed element size for array expansion; nil for variable-size types.
     static func fixedSize(_ t: UInt8) -> Int? {
         switch t {
         case int8, uint8: 1
@@ -42,8 +40,6 @@ public enum ValueType {
     }
 }
 
-/// A substitution value inside a chunk. Only valid while the chunk mapping is alive and
-/// during the walk that produced it; convert to `String` / integers to keep it.
 public struct EvtxValue {
     public let type: UInt8
     let buf: UnsafeRawBufferPointer
@@ -53,7 +49,6 @@ public struct EvtxValue {
     public var isNull: Bool { type == ValueType.null }
     public var isArray: Bool { type & ValueType.arrayFlag != 0 }
 
-    /// Integer interpretation of integer-like types (incl. hex ints, bool, size_t, FILETIME).
     public var integer: UInt64? {
         guard !isArray else { return nil }
         switch (type, size) {
@@ -80,14 +75,12 @@ public struct EvtxValue {
         return ValueRender.scalar(type, buf, offset, size, invalidText: &invalidText)
     }
 
-    /// Items of an array value (string arrays are NUL-separated; others are fixed-size).
     public func items(invalidText: inout Bool) -> [String] {
         let base = type & ~ValueType.arrayFlag
         guard isArray, size > 0 else { return size > 0 ? [render(invalidText: &invalidText)] : [] }
         switch base {
         case ValueType.string:
-            // Every NUL terminates one item, so empty strings are real items
-            // ("a\0\0b\0" → "a", "", "b"); only an unterminated tail adds one more.
+
             var out: [String] = []
             var start = offset
             var i = offset
@@ -140,7 +133,7 @@ enum ValueRender {
         case ValueType.ansiString:
             var n = size
             while n > 0, b[o + n - 1] == 0 { n -= 1 }
-            // Windows-1252 is a superset of Latin-1 for printable data; Latin-1 never fails.
+
             return String(b[o..<(o + n)].map { Character(Unicode.Scalar($0)) })
         case ValueType.int8 where size == 1: return String(Int8(bitPattern: b[o]))
         case ValueType.uint8 where size == 1: return String(b[o])
@@ -181,7 +174,6 @@ enum ValueRender {
         }
     }
 
-    /// `{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}`: Data1..3 little-endian, Data4 as bytes.
     static func guid(_ b: UnsafeRawBufferPointer, _ o: Int) -> String {
         let d1 = b.u32u(o), d2 = b.u16u(o + 4), d3 = b.u16u(o + 6)
         func h(_ v: UInt64, _ w: Int) -> String {
@@ -192,7 +184,6 @@ enum ValueRender {
             + hex(b, o + 8, 2) + "-" + hex(b, o + 10, 6) + "}"
     }
 
-    /// `S-R-A-S1-S2…`; the 48-bit authority is big-endian, sub-authorities little-endian.
     static func sid(_ b: UnsafeRawBufferPointer, _ o: Int, _ size: Int) -> String {
         let rev = b[o]
         let count = Int(b[o + 1])
@@ -204,7 +195,6 @@ enum ValueRender {
         return s
     }
 
-    /// SYSTEMTIME: year, month, day-of-week, day, hour, minute, second, milliseconds (UInt16 each).
     static func systemTime(_ b: UnsafeRawBufferPointer, _ o: Int) -> String {
         func p(_ v: UInt16, _ w: Int) -> String {
             let s = String(v)

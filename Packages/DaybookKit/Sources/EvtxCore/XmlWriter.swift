@@ -1,6 +1,5 @@
 import Foundation
 
-/// Renders a record as indented XML, close to Event Viewer's "XML View".
 struct XmlWriter: BinXmlVisitor {
     private(set) var out = ""
     var invalidText = false

@@ -3,16 +3,13 @@ import EvtxCore
 import Foundation
 
 public struct LinuxImportOptions: Sendable {
-    /// SHA-256 of every source file (chain of custody).
+
     public var hashSources = true
-    /// The file system timeline from `bodyfile/bodyfile.txt` (up to four events per file).
+
     public var fileTimeline = true
     public init() {}
 }
 
-/// Builds a case from extracted UAC collections of Linux systems: syslog-format logs under
-/// `/var/log` (plain or rotated `.gz` / `.xz`) and the login records (wtmp, btmp, utmp, lastlog).
-/// Every file under `/var/log` is listed as a source; files of formats not parsed yet say so.
 public final class UacImporter: @unchecked Sendable {
     public let sources: [URL]
     public let caseURL: URL
@@ -56,7 +53,6 @@ public final class UacImporter: @unchecked Sendable {
         var error: String?
     }
 
-    // swiftlint:disable:next function_body_length
     private func build(progress: @escaping @Sendable (ImportProgress) -> Void,
                        cancelled: @escaping @Sendable () -> Bool) throws -> ImportSummary {
         var summary = ImportSummary()
@@ -76,7 +72,6 @@ public final class UacImporter: @unchecked Sendable {
         } : Array(repeating: "", count: plans.count)
         if cancelled() { throw CancellationError() }
 
-        // Pass 1: formats, jobs and sort keys.
         progress(ImportProgress(phase: .indexing, fraction: 0, events: 0))
         let fileTimeline = options.fileTimeline
         let results: [FileResult] = parallelMap(plans.count) { i in
@@ -97,7 +92,6 @@ public final class UacImporter: @unchecked Sendable {
         let assignment = CaseWriter.assign(jobKeys, merge: false)
         if cancelled() { throw CancellationError() }
 
-        // Pass 2: records, re-read job by job (a file split into several jobs is read or unpacked once).
         let allJobs = jobs, allKeys = jobKeys
         let contents = ContentCache(jobs.map(\.source))
         let produce: @Sendable (Range<Int>) -> [[CaseRecord?]] = { range in
@@ -121,8 +115,7 @@ public final class UacImporter: @unchecked Sendable {
                                                           users: users[plan.collection], records: true).records
                     }
                 }
-                // One record per key, at the key's time (the file is evidence: it should not change between
-                // passes, but if it does the case must stay consistent).
+
                 return keys.enumerated().map { i, key -> CaseRecord? in
                     var r = i < records.count ? records[i] : CaseRecord(
                         timestamp: key.ts, writtenTime: key.ts, recordId: key.rid, provider: "", channel: plan.channel,
@@ -160,7 +153,6 @@ public final class UacImporter: @unchecked Sendable {
         return summary
     }
 
-    /// Pass 1 of one source file.
     private static func scan(_ p: LinuxSourcePlan, src: Int, users: [Int: String]) -> FileResult {
         switch p.kind {
         case let .unsupported(name):
@@ -231,7 +223,7 @@ public final class UacImporter: @unchecked Sendable {
 }
 
 extension UacImporter {
-    /// Pass 1 of a journal file: one key per entry, jobs of `recordsPerJob` entries.
+
     fileprivate static func scanJournal(_ p: LinuxSourcePlan, data: Data, src: Int, notes: [String]) -> FileResult {
         var notes = notes
         guard let jf = JournalFile(data) else {
@@ -265,8 +257,6 @@ extension UacImporter {
     }
 }
 
-/// Unpacked content of the files being written, shared by the jobs of one file and dropped after
-/// its last job.
 final class ContentCache: @unchecked Sendable {
     private let lock = NSLock()
     private var data: [Int: Data] = [:]

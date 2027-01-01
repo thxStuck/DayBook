@@ -1,6 +1,5 @@
 import Foundation
 
-/// What UAC wrote about the collection in `uac.log`.
 public struct UacInfo: Sendable, Codable, Hashable {
     public var path: String = ""
     public var version: String?
@@ -11,21 +10,18 @@ public struct UacInfo: Sendable, Codable, Hashable {
     public var timeZone: String?
     public var mountPoint: String?
     public var runningAs: String?
-    /// First and last lines of `uac.log`, as written (local time with offset).
+
     public var started: String?
     public var finished: String?
     public var errors = 0
 }
 
-/// An extracted UAC collection (https://github.com/tclahr/uac): `uac.log`, `[root]/` with copies of
-/// the system's files under their original paths, `live_response/`, `bodyfile/`, …
 public struct UacCollection: Sendable {
     public let url: URL
     public let info: UacInfo
 
     public var rootFolder: URL { url.appendingPathComponent("[root]") }
 
-    /// The collection a case was built from, if its folder is still there.
     public init?(info: UacInfo) {
         let u = URL(fileURLWithPath: info.path)
         guard Self.isCollection(u) else { return nil }
@@ -37,7 +33,6 @@ public struct UacCollection: Sendable {
         self.info = info
     }
 
-    /// The host name UAC recorded, else `/etc/hostname`, else the folder name.
     public var host: String {
         if let h = info.hostname, !h.isEmpty { return h }
         if let h = UacCollection.regularFileText(rootFolder.appendingPathComponent("etc/hostname"))?
@@ -52,7 +47,6 @@ public struct UacCollection: Sendable {
         return ["uac.log", "live_response", "bodyfile"].contains { fm.fileExists(atPath: url.appendingPathComponent($0).path) }
     }
 
-    /// Collections in the chosen folders (the folders themselves or up to three levels below).
     public static func find(in urls: [URL]) -> [UacCollection] {
         var found: [URL] = []
         func walk(_ url: URL, depth: Int) {
@@ -75,7 +69,7 @@ public struct UacCollection: Sendable {
         guard let text = regularFileText(url.appendingPathComponent("uac.log")) else { return info }
         var first: String?, last: String?
         for raw in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            // "2026-10-01 09:31:03 +0300 INF Hostname: web01"
+
             let parts = raw.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: false)
             guard parts.count == 5 else { continue }
             let stamp = parts[0...2].joined(separator: " ")
@@ -101,8 +95,6 @@ public struct UacCollection: Sendable {
         return info
     }
 
-    /// Text of a regular file (never through a symbolic link: a collection's links point into the
-    /// analysed system, not this Mac).
     static func regularFileText(_ url: URL, limit: Int = 64 << 20) -> String? {
         guard let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
               v.isRegularFile == true, v.isSymbolicLink != true, (v.fileSize ?? 0) <= limit,
@@ -110,7 +102,6 @@ public struct UacCollection: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// UID → name from the collected `/etc/passwd`.
     func users() -> [Int: String] {
         guard let text = Self.regularFileText(rootFolder.appendingPathComponent("etc/passwd")) else { return [:] }
         var out: [Int: String] = [:]
@@ -121,12 +112,11 @@ public struct UacCollection: Sendable {
         return out
     }
 
-    /// Modification times (Unix seconds) the bodyfile recorded for paths under the prefixes.
     func bodyfileTimes(under prefixes: [String]) -> [String: Int64] {
         guard let text = Self.regularFileText(url.appendingPathComponent("bodyfile/bodyfile.txt"), limit: 2 << 30) else { return [:] }
         var out: [String: Int64] = [:]
         for line in text.split(separator: "\n") {
-            // MD5|name|inode|mode|uid|gid|size|atime|mtime|ctime|crtime — the name may hold '|'.
+
             let p = line.split(separator: "|", omittingEmptySubsequences: false)
             guard p.count >= 11 else { continue }
             let name = p[1..<(p.count - 9)].joined(separator: "|")

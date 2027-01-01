@@ -3,21 +3,17 @@ import DaybookStore
 import Foundation
 import Yams
 
-/// A detection value as written in the rule (scalars are kept as their source text, so
-/// `0x17` stays `0x17` instead of becoming the number 23).
 public enum SigmaValue: Sendable, Equatable {
     case string(String)
     case null
 }
 
-/// `field|mod1|mod2: value(s)`, or a keyword list item when `field` is nil.
 public struct SigmaItem: Sendable, Equatable {
     public let field: String?
     public let modifiers: [String]
     public let values: [SigmaValue]
 }
 
-/// A search identifier: a map (AND of items), a list of maps (OR), or keywords (OR).
 public indirect enum SigmaSearch: Sendable, Equatable {
     case all([SigmaItem])
     case any([SigmaSearch])
@@ -25,7 +21,7 @@ public indirect enum SigmaSearch: Sendable, Equatable {
 }
 
 extension SigmaRule {
-    /// The system a rule is written for: its logsource product, Windows for Hayabusa rules.
+
     public var platform: CasePlatform? {
         switch logsource["product"]?.lowercased() {
         case "windows": return .windows
@@ -51,12 +47,11 @@ public struct SigmaRule: Sendable, Identifiable {
     public let logsource: [String: String]
     public let searches: [String: SigmaSearch]
     public let conditions: [String]
-    /// Rule set name (SigmaHQ, Hayabusa, custom folder).
+
     public let source: String
     public let path: String
     public let yaml: String
 
-    /// Sort weight of `level` (critical first).
     public var levelRank: Int {
         switch level?.lowercased() {
         case "critical": 5
@@ -73,13 +68,12 @@ public struct SigmaRule: Sendable, Identifiable {
     }
 }
 
-/// A rule file that could not be turned into a rule (kept and shown, never dropped silently).
 public struct SigmaParseError: Error, CustomStringConvertible, Sendable {
     public let source: String
     public let path: String
     public let message: String
     public let yaml: String
-    /// Title, when the YAML was readable far enough.
+
     public let title: String?
     public var description: String { "\(path): \(message)" }
 }
@@ -186,7 +180,6 @@ public enum SigmaParser {
     }
 }
 
-/// Rules from the bundled pack and/or a custom folder, plus files that failed to load.
 public struct SigmaRuleSet: Sendable {
     public struct Source: Sendable, Hashable {
         public let name: String
@@ -200,13 +193,12 @@ public struct SigmaRuleSet: Sendable {
     public var sources: [Source] = []
     public var rules: [SigmaRule] = []
     public var failures: [SigmaParseError] = []
-    /// Field aliases (alias → XML path) shipped with Hayabusa rules.
+
     public var aliases: [String: String] = [:]
     public var generated: String?
 
     public init() {}
 
-    /// Loads a pack built by `SigmaPackBuilder` (bundled, downloaded or `evtxdump pack-rules`).
     public static func pack(_ data: Data) throws -> SigmaRuleSet {
         guard let doc = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw SigmaParseError(source: "pack", path: "rules.json", message: "not a JSON object", yaml: "", title: nil)
@@ -236,7 +228,6 @@ public struct SigmaRuleSet: Sendable {
         return set
     }
 
-    /// Loads every .yml / .yaml file under a folder (custom rules).
     public static func folder(_ url: URL, name: String) -> SigmaRuleSet {
         var set = SigmaRuleSet()
         let fm = FileManager.default

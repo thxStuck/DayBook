@@ -5,16 +5,20 @@
 <meta name="robots" content="anchors">
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="DayBookEvtxMacOS is a native macOS app for incident response with Windows event logs (.evtx) and UAC collections of Linux systems. It parses a folder of logs (for example C/Windows/System32/winevt/logs from a triage coll">
-<meta name="keywords" content="Features, Quick start, Contents">
+<meta name="keywords" content="Search, Windows artifacts and AI agents, Features, Quick start, Contents">
 <meta name="AppleTitle" content="DayBookEvtxMacOS Help">
 <title>DayBookEvtxMacOS Help</title>
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a class="external" href="https://thxstuck.github.io/DayBook/en/">Documentation online</a></header>
+<header class="top"></header>
 <main>
 <h1 id="daybookevtxmacos-documentation"><a name="daybookevtxmacos-documentation"></a>DayBookEvtxMacOS documentation</h1>
 <p>DayBookEvtxMacOS is a native macOS app for incident response with Windows event logs (<code>.evtx</code>) and UAC collections of Linux systems. It parses a folder of logs (for example <code>C/Windows/System32/winevt/logs</code> from a triage collection) into a case and lets you work with it like a SIEM: fast search, click-to-filter, a timeline, entities, sessions, processes and detections.</p>
+<h2 id="search-windows-artifacts-and-ai-agents"><a name="search-windows-artifacts-and-ai-agents"></a>Search, Windows artifacts and AI agents</h2>
+<p>Press <strong>⌘F</strong>, enter part of a path or a program name and press Enter. Search clears filters and time bounds and checks indexed fields across the whole case. Open RegRipper reports separately.</p>
+<p>Keep artifacts enabled when importing an extracted Windows folder. Install parsers in the import window. They require Python 3.10+, Perl and .NET Runtime 10. SQLECmd also needs Rosetta. Open Windows artifacts to inspect individual files and distinguish empty inputs from parser failures. The ≈ marker indicates a file modification time used in place of an unknown event time.</p>
+<p>Press <strong>⌥⌘A</strong> to enable local access and copy the CLI command. Use <code>event selected</code> to read the selected event or <code>query --scope current</code> for the visible result set. The <code>mcp</code> command starts a server over stdio. Check where your agent sends evidence before granting access.</p>
 <h2 id="features"><a name="features"></a>Features</h2>
 <ul>
 <li><strong>Own EVTX parser</strong> in Swift: every physical chunk, not only the ones listed in the stale file header; CRC checks; recovery of deleted records from slack space; copies of one record from the live log, shadow copies and slack merged into one event that lists every location.</li>
@@ -25,7 +29,7 @@
 <li><strong>Histogram and timeline</strong> with day and gap separators.</li>
 <li><strong>Logs</strong>: one log at a time, like Windows Event Viewer.</li>
 <li><strong>Registry of hosts, users and IP addresses</strong> with links, <strong>logon and RDP sessions</strong>, <strong>process trees</strong>.</li>
-<li><strong>Sigma detections</strong>: 2,748 bundled SigmaHQ and Hayabusa rules plus your own rules folder. Every rule becomes visible DQL; unsupported rules are listed with the reason.</li>
+<li><strong>Sigma detections</strong>: 2,748 bundled SigmaHQ and Hayabusa rules, 49 own rules for AD CS abuse (ESC1–ESC16) and your own rules folder. Every rule becomes visible DQL; unsupported rules are listed with the reason.</li>
 <li><strong>Export</strong> to CSV, CSV for Excel, JSON Lines and XLSX with the time zone, the source file and its SHA-256.</li>
 <li><strong>Transparency</strong>: recovered records, heuristics, limits and skips are always marked.</li>
 <li>Russian and English user interface.</li>
@@ -33,7 +37,7 @@
 <p>Source logs are only ever read, never modified.</p>
 <h2 id="quick-start"><a name="quick-start"></a>Quick start</h2>
 <ol>
-<li>Download the app from <a href="https://github.com/thxStuck/DayBook/releases/latest" class="external">Releases</a> and allow it to open on first launch — see <a href="install.html">Installation</a>.</li>
+<li>Download the app from Releases and allow it to open on first launch — see <a href="install.html">Installation</a>.</li>
 <li>File → New Case from Logs… (⌘N), choose the logs folder and where to save the case.</li>
 <li>Keep the default import options and click Start Import.</li>
 <li>In Events, pick a preset in the sidebar or type a query, for example <code>EventID = 4625 | group by IpAddress, TargetUserName</code>.</li>

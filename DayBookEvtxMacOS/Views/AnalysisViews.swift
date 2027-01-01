@@ -2,8 +2,6 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-// MARK: Sessions
-
 nonisolated struct SessionRow: Identifiable, Sendable {
     let s: LogonSession
     var id: Int { s.id }
@@ -106,7 +104,7 @@ struct SessionsView: View {
         } primaryAction: { ids in
             if let id = ids.first, let s = model.sessions?.sessions.first(where: { $0.id == id }) { model.showQuery(sessionQuery(s)) }
         }
-        // The session's logon event (4624) in the details panel.
+
         .onChange(of: selection) { _, id in
             if let id, let s = model.sessions?.sessions.first(where: { $0.id == id }) { model.select(s.startEvent) }
         }
@@ -167,8 +165,6 @@ struct SessionsView: View {
         return String(localized: "\(s / 86_400) д \(s / 3600 % 24) ч")
     }
 }
-
-// MARK: Process tree
 
 struct ProcessTreeView: View {
     let model: CaseModel

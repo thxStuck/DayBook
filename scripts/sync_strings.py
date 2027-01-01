@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""Keeps DayBookEvtxMacOS/Localizable.xcstrings in sync with the code and reports gaps.
-
-usage: scripts/sync_strings.py [--derived-data DIR]
-
-1. Builds the app (xcodebuild, Release) — the compiler writes .stringsdata for the app target.
-2. Builds DaybookKit from scratch with -emit-localized-strings: messages produced inside the
-   package (DQL errors, event descriptions, Sigma reasons) are looked up in the app's catalog,
-   because String(localized:) without a bundle uses the main bundle.
-3. Runs `xcstringstool sync` with both sets, marks keys without Cyrillic as not translatable,
-   and lists keys that still lack an English translation (exit code 1 if any).
-"""
 import glob
 import json
 import os

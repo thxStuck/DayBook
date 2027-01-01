@@ -2,8 +2,6 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-/// The case's log files, grouped like Windows Event Viewer: "Windows Logs" and
-/// "Applications and Services Logs" (by provider). Shown in the sidebar in the "Журналы" section.
 struct LogTreeSections: View {
     let model: CaseModel
     @AppStorage("logs.hideEmpty") private var hideEmpty = false
@@ -17,7 +15,6 @@ struct LogTreeSections: View {
 
     static let windowsLogs = ["application", "security", "setup", "system", "forwardedevents"]
 
-    /// Channel name from the file name (Windows stores "A/B" as "A%4B.evtx"); other formats store it.
     static func channel(_ s: SourceInfo) -> String {
         if !s.isEvtx { return s.channel ?? s.name }
         return URL(fileURLWithPath: s.path).deletingPathExtension().lastPathComponent.replacingOccurrences(of: "%4", with: "/")
@@ -32,7 +29,6 @@ struct LogTreeSections: View {
         if model.isLinux { linuxBody } else { windowsBody }
     }
 
-    /// Linux: logs of /var/log by name; a log with rotations opens whole, its files one by one inside.
     @ViewBuilder private var linuxBody: some View {
         let viewer = model.logViewer
         let all = Self.logs(model.store.sources).filter { !hideEmpty || $0.events > 0 }
@@ -120,7 +116,6 @@ struct LogTreeSections: View {
         }
     }
 
-    /// "Microsoft-Windows-Sysmon/Operational" → "Sysmon/Operational" (the full name is in the tooltip).
     static func short(_ name: String) -> String {
         name.hasPrefix("Microsoft-Windows-") ? String(name.dropFirst("Microsoft-Windows-".count)) : name
     }
@@ -145,7 +140,6 @@ struct LogTreeSections: View {
     }
 }
 
-/// Event Viewer–style browsing of one log: newest events first, level filter, details below.
 struct LogsView: View {
     let model: CaseModel
     @State private var levels: Set<Int> = []
@@ -185,8 +179,7 @@ struct LogsView: View {
                 Divider()
                 FilterBar(model: v, showsReset: false)
                 Divider()
-                // Table above, details below (Event Viewer layout); plain SwiftUI split with a
-                // draggable divider instead of NSSplitView.
+
                 GeometryReader { geo in
                     let h = min(max(detailHeight, 120), max(120, geo.size.height - 140))
                     VStack(spacing: 0) {
@@ -215,7 +208,6 @@ struct LogsView: View {
         }
     }
 
-    /// A whole Linux log: its files (rotations) and how much of them was parsed.
     private func channelHeader(_ v: CaseModel, _ channel: String, _ files: [SourceInfo]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
@@ -321,7 +313,6 @@ struct LogsView: View {
         .fixedSize()
     }
 
-    /// Level / audit / DQL filter of the viewer (empty selection = everything).
     private func apply(_ v: CaseModel) {
         var parts: [String] = []
         if !levels.isEmpty { parts.append("level in (\(levels.sorted().map(String.init).joined(separator: ", ")))") }

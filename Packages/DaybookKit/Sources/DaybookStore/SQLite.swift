@@ -10,15 +10,9 @@ public struct SQLiteError: Error, CustomStringConvertible, Sendable {
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-/// Thin wrapper over one SQLite connection. The system library is built with
-/// THREADSAFE=2: a connection must only be used by one thread at a time, so every
-/// connection has a single owner (an actor or a dedicated queue).
 public final class SQLiteDB: @unchecked Sendable {
     let handle: OpaquePointer
 
-    /// `readOnly` connections are opened read-write with `PRAGMA query_only = 1`: a WAL
-    /// database needs its `-shm` file, which a SQLITE_OPEN_READONLY connection cannot
-    /// create. If the case sits on read-only media, it is opened as immutable instead.
     public init(path: String, readOnly: Bool = false, create: Bool = false) throws {
         var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX
         if create { flags |= SQLITE_OPEN_CREATE }
@@ -68,7 +62,6 @@ public final class SQLiteDB: @unchecked Sendable {
         return Statement(db: self, stmt: stmt)
     }
 
-    /// Aborts the statement currently running on this connection (safe from any thread).
     public func interrupt() { sqlite3_interrupt(handle) }
 
     public var lastInsertRowID: Int64 { sqlite3_last_insert_rowid(handle) }
@@ -85,7 +78,6 @@ public final class SQLiteDB: @unchecked Sendable {
         }
     }
 
-    /// Convenience: first column of the first row as Int64.
     public func scalar(_ sql: String) throws -> Int64? {
         let s = try prepare(sql)
         return try s.step() ? s.int64(0) : nil
@@ -135,7 +127,6 @@ public final class Statement {
     @discardableResult
     public func bindNull(_ i: Int32) -> Statement { sqlite3_bind_null(stmt, i); return self }
 
-    /// Returns true when a row is available.
     public func step() throws -> Bool {
         let rc = sqlite3_step(stmt)
         switch rc {
@@ -145,7 +136,6 @@ public final class Statement {
         }
     }
 
-    /// Runs to completion and resets (for INSERT/UPDATE).
     public func run() throws {
         defer { reset() }
         while try step() {}
@@ -170,7 +160,7 @@ public final class Statement {
         guard n > 0, let p = sqlite3_column_blob(stmt, c) else { return [] }
         return Array(UnsafeRawBufferPointer(start: p, count: n))
     }
-    /// Zero-copy access to a blob column (valid only inside `body`).
+
     public func withBlob<T>(_ c: Int32, _ body: (UnsafeRawBufferPointer) -> T) -> T {
         let n = Int(sqlite3_column_bytes(stmt, c))
         return body(UnsafeRawBufferPointer(start: sqlite3_column_blob(stmt, c), count: n))

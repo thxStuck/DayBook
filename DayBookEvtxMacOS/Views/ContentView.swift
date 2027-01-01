@@ -26,6 +26,7 @@ struct ContentView: View {
         } message: {
             Text(app.alert ?? "")
         }
+        .onDisappear { app.caseModel?.agent.stop() }
         .task { SnapshotRunner.runIfRequested(app: app) }
     }
 }
@@ -44,7 +45,7 @@ struct WelcomeView: View {
                 .foregroundStyle(.tint)
             VStack(spacing: 6) {
                 Text("DayBookEvtxMacOS").font(.largeTitle.bold())
-                Text("Просмотр и анализ журналов Windows (.evtx) и сборов Linux (UAC) на macOS")
+                Text("Анализ EVTX, артефактов Windows и сборов Linux (UAC) на macOS")
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 12) {
@@ -103,7 +104,7 @@ struct ImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Импорт журналов").font(.title2.bold())
+            Text("Импорт источников").font(.title2.bold())
             Text(state.sources.map(\.lastPathComponent).joined(separator: ", "))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
@@ -117,7 +118,7 @@ struct ImportSheet: View {
                 }
             } else {
                 Text(state.phaseTitle).font(.headline)
-                if state.phase == .writing {
+                if state.phase == .writing || state.phase == .artifacts {
                     ProgressView(value: state.fraction)
                 } else {
                     ProgressView().progressViewStyle(.linear)
@@ -144,10 +145,6 @@ struct ImportSheet: View {
     }
 }
 
-
-/// Import options, shown before every import so nothing happens implicitly. The kind of system is
-/// chosen here: Windows (EVTX files) or Linux (an extracted UAC collection); it is preselected
-/// from what the chosen folders contain.
 struct ImportOptionsSheet: View {
     let pending: PendingImport
     let start: (ImportKind, ImportOptions) -> Void
@@ -157,6 +154,7 @@ struct ImportOptionsSheet: View {
     @AppStorage("import.hashSources") private var hashSources = true
     @AppStorage("import.runDetections") private var runDetections = true
     @AppStorage("import.fileTimeline") private var fileTimeline = true
+    @State private var artifacts = true
     @State private var kind: ImportKind = .windows
     @State private var found: ImportKind.Found?
 
@@ -172,7 +170,7 @@ struct ImportOptionsSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Система:").font(.headline)
                 Picker("", selection: $kind) {
-                    Text("Windows — журналы .evtx").tag(ImportKind.windows)
+                    Text("Windows · EVTX и артефакты").tag(ImportKind.windows)
                     Text("Linux — сбор UAC").tag(ImportKind.linux)
                 }
                 .pickerStyle(.segmented)
@@ -181,6 +179,8 @@ struct ImportOptionsSheet: View {
             }
             foundSummary
             if kind == .windows {
+                Toggle("Импортировать артефакты Windows вместе с EVTX", isOn: $artifacts)
+                if artifacts && (found?.artifactFiles ?? 0) > 0 { ArtifactSetup() }
                 option($carveSlack, "Восстанавливать записи из slack-области чанков",
                        "Остатки старых записей после freeSpaceOffset. Каждая восстановленная запись помечается флагом carved.")
                 option($mergeDuplicates, "Объединять одинаковые записи",
@@ -207,6 +207,7 @@ struct ImportOptionsSheet: View {
                 Button("Отмена", action: cancel).keyboardShortcut(.cancelAction)
                 Button("Начать импорт") {
                     var o = ImportOptions()
+                    o.windowsArtifacts = artifacts
                     o.carveSlack = carveSlack
                     o.mergeDuplicates = mergeDuplicates
                     o.hashSources = hashSources
@@ -226,7 +227,6 @@ struct ImportOptionsSheet: View {
         }
     }
 
-    /// What the chosen folders contain, so the choice of system is an informed one.
     @ViewBuilder private var foundSummary: some View {
         if let f = found {
             VStack(alignment: .leading, spacing: 3) {
@@ -242,9 +242,18 @@ struct ImportOptionsSheet: View {
                     Label("Для Linux выберите распакованный сбор UAC (архив .tar.gz сначала распакуйте).", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
-                if kind == .windows, f.evtxFiles == 0 {
-                    Label("В выбранных источниках нет файлов .evtx.", systemImage: "exclamationmark.triangle")
+                if kind == .windows { Text("Артефактов Windows: \(f.artifactFiles.formatted())") }
+                if kind == .windows, f.evtxFiles == 0, !artifacts || f.artifactFiles == 0 {
+                    Label("Для выбранных параметров нет источников Windows.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
+                }
+                if kind == .windows, f.emptyEvtxFiles > 0 {
+                    Label(f.emptyEvtxFiles == f.evtxFiles
+                          ? String(localized: "Все файлы .evtx пустые (0 байт). Так бывает, когда архив сбора распакован с ошибкой — например, ZIP с паролем (KAPE --zpw, шифрование AES) распакован программой без поддержки AES. Распакуйте архив заново (7-Zip, Keka) и выберите получившуюся папку.")
+                          : String(localized: "Пустых файлов .evtx (0 байт): \(f.emptyEvtxFiles.formatted()) — они будут пропущены и перечислены в сведениях о кейсе."),
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .font(.callout)

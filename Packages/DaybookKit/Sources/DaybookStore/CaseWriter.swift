@@ -1,10 +1,9 @@
 import EvtxCore
 import Foundation
 
-/// Sort key of one record, gathered before event ids are assigned (pass 1 of an import).
 public struct RecordKey: Sendable {
     public var ts: Int64
-    /// Stable hash of computer + log: identifies the log a record number belongs to.
+
     public var key: UInt64
     public var rid: UInt64
     public var eid: UInt16
@@ -29,7 +28,7 @@ public struct RecordKey: Sendable {
 public struct CaseField: Sendable {
     public var name: String
     public var value: String
-    /// Hex dumps are kept out of the full-text index.
+
     public var binary: Bool
 
     public init(_ name: String, _ value: String, binary: Bool = false) {
@@ -39,7 +38,6 @@ public struct CaseField: Sendable {
     }
 }
 
-/// One event as stored in the case (pass 2 of an import).
 public struct CaseRecord: Sendable {
     public var timestamp: Int64
     public var writtenTime: Int64
@@ -47,7 +45,7 @@ public struct CaseRecord: Sendable {
     public var eventId: UInt16 = 0
     public var qualifiers: UInt16?
     public var version: UInt8?
-    /// Application scale: 1 critical, 2 error, 3 warning, 4 information, 5 verbose.
+
     public var level: UInt8?
     public var task: UInt16?
     public var opcode: UInt8?
@@ -60,8 +58,7 @@ public struct CaseRecord: Sendable {
     public var threadId: UInt32?
     public var flags: RecordFlags
     public var fields: [CaseField]
-    /// The record as text when the source cannot simply be re-read: XML of EVTX records with a
-    /// foreign or missing template, the original line or decoded record of other formats.
+
     public var rendered: String?
 
     public init(timestamp: Int64, writtenTime: Int64, recordId: UInt64, provider: String, channel: String,
@@ -95,17 +92,16 @@ public struct CaseRecord: Sendable {
     }
 }
 
-/// A source file as stored in the `source` table.
 public struct CaseSource: Sendable {
     public var url: URL
     public var size: Int
     public var sha256: String
-    /// `evtx`, `syslog`, `wtmp`, …
+
     public var format: String
-    /// Log the file belongs to when it is not taken from the records (rotations share it).
+
     public var channel: String?
     public var host: String?
-    /// Records or lines recognised and skipped (text formats).
+
     public var parsed: Int?
     public var skipped: Int?
     public var note: String?
@@ -132,14 +128,11 @@ public struct CaseSource: Sendable {
     }
 }
 
-/// Writes a case from records of any format: sorts the pass-1 keys globally, assigns
-/// time-ordered event ids (identical records from several copies collapse into one), then
-/// streams the pass-2 records to a single SQLite writer while the next group is parsed.
 public final class CaseWriter: @unchecked Sendable {
     public struct Assignment: Sendable {
-        /// First slot of each job; slots are the jobs' keys laid end to end.
+
         public var jobStart: [Int]
-        /// Event id per slot, or -1 for a copy of another event.
+
         public var assigned: [Int32]
         public var dupOf: [Int32]
         public var timestamps: [Int64]
@@ -154,6 +147,7 @@ public final class CaseWriter: @unchecked Sendable {
         public var duplicates = 0
         public var carved = 0
         public var parseErrors = 0
+        public var carvedParseErrors = 0
     }
 
     public let caseURL: URL
@@ -162,7 +156,6 @@ public final class CaseWriter: @unchecked Sendable {
         self.caseURL = caseURL
     }
 
-    /// Sorts by time, then log, record number, event id; recovered records after live ones.
     public static func assign(_ jobKeys: [[RecordKey]], merge: Bool) -> Assignment {
         var jobStart = [Int](repeating: 0, count: jobKeys.count + 1)
         for j in jobKeys.indices { jobStart[j + 1] = jobStart[j] + jobKeys[j].count }
@@ -207,9 +200,6 @@ public final class CaseWriter: @unchecked Sendable {
                           hasCopies: hasCopies, duplicates: duplicates)
     }
 
-    /// `produce` returns, for each job of the range, one element per key of that job in the same
-    /// order; elements of copies (`!isKept`) may be nil. `meta` adds case-level keys.
-    // swiftlint:disable:next function_body_length function_parameter_count
     public func write(assignment a: Assignment, jobKeys: [[RecordKey]], sources: [CaseSource], groupSize: Int,
                       meta extra: [(String, String)], failedFiles: [String], requestedSources: [URL],
                       produce: @escaping @Sendable (Range<Int>) -> [[CaseRecord?]],
@@ -266,12 +256,13 @@ public final class CaseWriter: @unchecked Sendable {
                     let slot = a.jobStart[j] + i
                     let rk = jobKeys[j][i]
                     let assignedId = a.assigned[slot]
-                    guard assignedId >= 0, var e = rec else {
+                    guard assignedId >= 0 else {
                         try insertDup.bind(1, Int64(a.dupOf[slot])).bind(2, Int(rk.src)).bind(3, Int64(bitPattern: rk.chunk))
                             .bind(4, Int64(bitPattern: rk.off)).bind(5, Int64(rk.flags)).run()
                         perSource[Int(rk.src)].dups += 1
                         continue
                     }
+                    guard var e = rec else { throw CocoaError(.fileReadCorruptFile) }
                     let id = UInt32(assignedId)
                     if a.hasCopies.contains(assignedId) { e.flags.insert(.duplicate) }
                     let prov = try interner.id(e.provider)
@@ -317,7 +308,10 @@ public final class CaseWriter: @unchecked Sendable {
                     s.last = max(s.last, e.timestamp)
                     perSource[Int(rk.src)] = s
                     if e.flags.contains(.carved) { result.carved += 1 }
-                    if e.flags.contains(.parseError) { result.parseErrors += 1 }
+                    if e.flags.contains(.parseError) {
+                        result.parseErrors += 1
+                        if e.flags.contains(.carved) { result.carvedParseErrors += 1 }
+                    }
                     written += 1
                 }
             }
@@ -331,7 +325,6 @@ public final class CaseWriter: @unchecked Sendable {
         }
         result.events = written
 
-        // Posting lists.
         progress(ImportProgress(phase: .postings, fraction: 0, events: written))
         let insertPost = try db.prepare("INSERT INTO post(k, v, n, ids) VALUES (?,?,?,?)", persistent: true)
         for pk in postings.keys.sorted() {
@@ -342,7 +335,6 @@ public final class CaseWriter: @unchecked Sendable {
         }
         postings = [:]
 
-        // Sources and metadata.
         let insertSource = try db.prepare("""
             INSERT INTO source(id, path, name, size, sha256, mtime, header_chunks, chunks, dirty, records, carved, duplicates,
                                first_ts, last_ts, empty_chunks, beyond_new, beyond_stale, bad_header_crc, bad_data_crc,
@@ -366,6 +358,7 @@ public final class CaseWriter: @unchecked Sendable {
         for (k, v) in [("schema", String(CaseSchema.version)), ("events", String(written)),
                        ("created", ISO8601DateFormatter().string(from: Date())), ("fulltext", "0"),
                        ("carvedKept", String(result.carved)),
+                       ("carvedParseErrors", String(result.carvedParseErrors)),
                        ("duplicates", String(result.duplicates)), ("parseErrors", String(result.parseErrors)),
                        ("failedFiles", failedFiles.joined(separator: "\n")),
                        ("sources", requestedSources.map(\.path).joined(separator: "\n"))] + extra {

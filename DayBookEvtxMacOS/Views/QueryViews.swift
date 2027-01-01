@@ -9,6 +9,10 @@ struct QueryBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if let name = model.agentSelection {
+                Button { model.resetSearch() } label: { Label("AI · " + name, systemImage:"xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+            }
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "chevron.right.2")
                     .foregroundStyle(.secondary)
@@ -77,7 +81,7 @@ struct DQLHelp: View {
                 example("Image like \"*\\powershell.exe\"", "маска: * и ?")
                 example("TargetUserName matches \"^svc_\"", "регулярное выражение")
                 example("\"mimikatz\"", "поиск по всем полям")
-                example("time between \"2026-09-30 10:00\" and \"2026-09-30 12:00\"", "время в выбранном поясе (Z — UTC)")
+                example("time between \"2001-09-30 10:00\" and \"2001-09-30 12:00\"", "время в выбранном поясе (Z — UTC)")
                 example("KeyLength > 0", "числа: < <= > >= between")
                 example("`Threat Name` exists", "имя поля с пробелами — в обратных кавычках")
                 example("EventID = 4625 | group by TargetUserName, IpAddress | sort count desc | limit 50", "группировка")
@@ -104,7 +108,6 @@ struct DQLHelp: View {
     }
 }
 
-/// Left panel in group mode: value | count, like a SIEM aggregation.
 struct GroupsView: View {
     let model: CaseModel
 

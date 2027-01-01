@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Builds the app's Apple Help book from the documentation in docs/ (the GitHub Pages site).
-
-    scripts/make_help.py
-
-Writes DayBookEvtxMacOS/Resources/DayBookEvtxMacOS.help: one page per docs page for Russian and
-English, a stylesheet, the icon and a search index per language (hiutil). The Help menu opens it
-in the system help window; the search field of the Help menu searches it. Re-run after editing
-docs/ru or docs/en.
-
-The converter covers the Markdown the docs use: headings, paragraphs, lists (nested, with code),
-tables, fenced code, inline code, bold, links, Just the Docs callouts ({: .note }) and {:toc}.
-"""
 import html
 import os
 import plistlib
@@ -25,8 +13,6 @@ BOOK = os.path.join(ROOT, "DayBookEvtxMacOS", "Resources", "DayBookEvtxMacOS.hel
 BOOK_ID = "app.daybook.evtx.help"
 TITLES = {"ru": "Справка DayBookEvtxMacOS", "en": "DayBookEvtxMacOS Help"}
 CONTENTS = {"ru": "Содержание", "en": "Contents"}
-ONLINE = {"ru": "Документация на сайте", "en": "Documentation online"}
-SITE = "https://thxstuck.github.io/DayBook/"
 CALLOUT_TITLES = {"note": "Note", "warning": "Warning", "note-ru": "Примечание", "warning-ru": "Важно"}
 
 
@@ -39,7 +25,7 @@ def slug(text):
 
 def inline(text):
     """Inline Markdown: code spans first (verbatim), then links, bold and italics."""
-    # Code spans: ``x`` may contain single backticks; `x` may not.
+
     parts = re.split(r"(``.+?``|`[^`]+`)", text)
     out = []
     for p in parts:
@@ -55,7 +41,7 @@ def inline(text):
 
         def link(m):
             label, url = m.group(1), m.group(2)
-            if url.startswith("../"):            # the other language: not in this book
+            if url.startswith("../"):
                 return label
             ext = ' class="external"' if url.startswith("http") else ""
             return f'<a href="{html.escape(url)}"{ext}>{label}</a>'
@@ -96,7 +82,7 @@ def convert(md, lang):
     while i < len(lines):
         line = lines[i]
         stripped = line.strip()
-        # Attribute lists: callouts mark the next paragraph, other attributes are layout only.
+
         m = re.fullmatch(r"\{:\s*\.([\w-]+)[^}]*\}", stripped)
         if m:
             para_close(buf)
@@ -189,7 +175,7 @@ def parse_list(lines, i, out):
     while i < len(lines):
         line = lines[i]
         if not line.strip():
-            # A blank line ends the list unless the next line continues it (indented or a new item).
+
             j = i + 1
             if j < len(lines) and lines[j].strip() and (len(lines[j]) - len(lines[j].lstrip()) > base
                                                         or re.match(r"^\s{%d}([-*]|\d+\.)\s+" % base, lines[j])):
@@ -274,7 +260,6 @@ nav.toc li.sub { margin-left: 16px; font-size: 13px; }
 
 def page(lang, title, body, name, summary="", keywords=""):
     nav = f'<a href="index.html">{CONTENTS[lang]}</a>' if name != "index.html" else ""
-    online = f'<a class="external" href="{SITE}{lang}/">{ONLINE[lang]}</a>'
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -288,7 +273,7 @@ def page(lang, title, body, name, summary="", keywords=""):
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top">{nav}{online}</header>
+<header class="top">{nav}</header>
 <main>
 {body}
 </main>
@@ -321,6 +306,8 @@ def main():
         with open(os.path.join(dst, "InfoPlist.strings"), "wb") as f:
             plistlib.dump({"CFBundleName": TITLES[lang], "HPDBookTitle": TITLES[lang],
                            "HPDBookIconPath": "../shared/icon.png"}, f)
+        if "--no-index" in sys.argv:
+            continue
         index = os.path.join(dst, "search.cshelpindex")
         r = subprocess.run(["hiutil", "-I", "corespotlight", "-Caf", index, "-l", lang, dst],
                            capture_output=True, text=True)

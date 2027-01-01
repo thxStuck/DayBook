@@ -1,11 +1,10 @@
 import EvtxCore
 import Foundation
 
-/// Display time zone. Times are stored as UTC FILETIME; only rendering is shifted.
 nonisolated enum TimeZoneChoice: Hashable, Codable, Sendable {
     case utc
-    case offset(Int)        // seconds east of UTC, no DST
-    case named(String)      // IANA identifier, with DST
+    case offset(Int)
+    case named(String)
     case local
 
     static let fixedOffsets: [Int] = [
@@ -13,13 +12,9 @@ nonisolated enum TimeZoneChoice: Hashable, Codable, Sendable {
         1, 2, 3, 3.5, 4, 4.5, 5, 5.5, 5.75, 6, 6.5, 7, 8, 8.75, 9, 9.5, 10, 10.5, 11, 12, 12.75, 13, 14,
     ].map { Int(($0 as Double) * 3600) }
 
-    static let namedZones = [
-        "Europe/Moscow", "Europe/Kaliningrad", "Europe/Samara", "Asia/Yekaterinburg", "Asia/Omsk",
-        "Asia/Novosibirsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Yakutsk", "Asia/Vladivostok",
-        "Asia/Magadan", "Asia/Kamchatka", "Europe/Minsk", "Europe/Kyiv", "Asia/Almaty", "Asia/Tashkent",
-        "Asia/Dubai", "Europe/London", "Europe/Berlin", "America/New_York", "America/Chicago",
-        "America/Los_Angeles", "Asia/Shanghai", "Asia/Tokyo",
-    ]
+    static let namedZones = Dictionary(grouping: TimeZone.knownTimeZoneIdentifiers.sorted()) {
+        String($0.split(separator: "/").first ?? "UTC")
+    }
 
     static func offsetLabel(_ seconds: Int) -> String {
         let sign = seconds < 0 ? "−" : "+"
@@ -36,7 +31,6 @@ nonisolated enum TimeZoneChoice: Hashable, Codable, Sendable {
         }
     }
 
-    /// Short label for column headers, e.g. "UTC+03:00".
     func headerLabel(at ft: Int64?) -> String {
         switch self {
         case .utc: return "UTC"
@@ -64,7 +58,6 @@ nonisolated enum TimeZoneChoice: Hashable, Codable, Sendable {
         }
     }
 
-    // Persistence in UserDefaults as a compact string.
     var storageValue: String {
         switch self {
         case .utc: "utc"
@@ -82,8 +75,6 @@ nonisolated enum TimeZoneChoice: Hashable, Codable, Sendable {
     }
 }
 
-/// Fast FILETIME → text in the chosen zone. DST-aware zones cache the offset per hour.
-/// One instance per thread (the cache is not locked).
 nonisolated final class TimeFormatter: @unchecked Sendable {
     let zone: TimeZoneChoice
     let fractionDigits: Int
@@ -113,7 +104,6 @@ nonisolated final class TimeFormatter: @unchecked Sendable {
                         separator: UInt8(ascii: " "), zulu: false)
     }
 
-    /// Parses "YYYY-MM-DD[ HH:MM[:SS[.fff]]]" in this zone (or with an explicit `Z`/±HH:MM).
     func parse(_ text: String) -> Int64? {
         var s = text.trimmingCharacters(in: .whitespaces)
         var explicit: Int?
@@ -128,15 +118,17 @@ nonisolated final class TimeFormatter: @unchecked Sendable {
         let parts = s.split(whereSeparator: { $0 == " " || $0 == "T" })
         guard let datePart = parts.first else { return nil }
         let d = datePart.split(separator: "-").compactMap { Int64($0) }
-        guard d.count == 3 else { return nil }
+        guard d.count == 3, (1...9999).contains(d[0]), (1...12).contains(d[1]), (1...31).contains(d[2]) else { return nil }
         var secs: Int64 = 0, frac: Int64 = 0
         if parts.count > 1 {
             let t = parts[1].split(separator: ":")
             guard t.count >= 2, let h = Int64(t[0]), let mi = Int64(t[1]) else { return nil }
+            guard (0...23).contains(h), (0...59).contains(mi) else { return nil }
             secs = h * 3600 + mi * 60
             if t.count > 2 {
                 let sp = t[2].split(separator: ".")
-                secs += Int64(sp[0]) ?? 0
+                guard let first = sp.first, let sec = Int64(first), (0...59).contains(sec) else { return nil }
+                secs += sec
                 if sp.count > 1 { frac = Int64(String(sp[1].prefix(7)).padding(toLength: 7, withPad: "0", startingAt: 0)) ?? 0 }
             }
         }

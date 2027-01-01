@@ -39,7 +39,7 @@ EventLog 6011 (computer renamed) adds the previous host name to the host's other
 
 - **Hosts.** Leading `\\` is removed; `-`, `LOCALHOST`, `LOCAL`, `UNKNOWN`, `N/A` and IP addresses are
   dropped; a trailing `$` is removed; a fully qualified name is cut to its first label and upper-cased.
-  `DC01.corp.local`, `dc01` and `DC01$` are one host.
+  `LABDC.example.test`, `labdc` and `LABDC$` are one host.
 - **Users.** `DOMAIN\name` and `name@domain` are understood. `NAME$` in a user field is a computer
   account: it becomes a host with the "computer account" role. A user is identified by SID when it is
   known, otherwise by `DOMAIN\name`. A name without a domain joins its only variant with a domain.

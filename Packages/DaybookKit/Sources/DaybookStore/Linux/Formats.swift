@@ -1,7 +1,6 @@
 import EvtxCore
 import Foundation
 
-/// rsyslog / syslog-ng files (see `Syslog`).
 struct SyslogFormat: TextLogFormat {
     let name: String
 
@@ -27,13 +26,9 @@ struct SyslogFormat: TextLogFormat {
     }
 }
 
-/// Lines that start with a time stamp, possibly after a short prefix (`update-alternatives 2026-…`);
-/// lines without one continue the message before them (stack traces). Picks up a level word,
-/// `key=value` pairs and nginx's `, client: …, request: "…"` tail.
 struct GenericTextFormat: TextLogFormat {
     var name: String { "text" }
 
-    /// Byte offset of the time stamp: at the start or after a prefix of up to 48 bytes.
     static func stampOffset(_ line: String) -> Int? {
         var copy = line
         return copy.withUTF8 { b -> Int? in
@@ -73,7 +68,7 @@ struct GenericTextFormat: TextLogFormat {
         var rest = Substring(line[u.index(u.startIndex, offsetBy: end)...])
         rest = rest.drop { $0 == " " || $0 == ":" || $0 == "\t" || $0 == "-" && rest.hasPrefix("- ") }
         var level: UInt8?
-        // "[INFO] …", "INFO …", "NOTICE: …", "[error] …"
+
         let wordEnd = rest.firstIndex { $0 == " " || $0 == ":" || $0 == "]" } ?? rest.endIndex
         let word = rest.hasPrefix("[") ? rest[rest.index(after: rest.startIndex)..<wordEnd] : rest[..<wordEnd]
         if !word.isEmpty, let l = TextFormats.level(word: word) {
@@ -81,7 +76,7 @@ struct GenericTextFormat: TextLogFormat {
             f.add("Severity", word)
             rest = rest[wordEnd...].drop { $0 == "]" || $0 == ":" || $0 == " " }
         }
-        // nginx: "431#431: *138793 message"
+
         var pid: UInt32?
         if let hash = rest.firstIndex(of: "#"), let colon = rest.firstIndex(of: ":"), hash < colon,
            let p = UInt32(rest[..<hash]), rest[rest.index(after: hash)..<colon].allSatisfy(\.isNumber) {
@@ -97,19 +92,17 @@ struct GenericTextFormat: TextLogFormat {
         f.list.insert(CaseField("Message", message), at: 0)
         if !prefix.isEmpty { f.add("Prefix", prefix) }
         Self.keyValues(rest, into: &f)
-        Self.nginxTail(Substring(message), into: &f)   // after a multi-line message the tail is on its last line
+        Self.nginxTail(Substring(message), into: &f)
         let provider = prefix.isEmpty || prefix.contains(" ") ? Self.provider(plan) : prefix
         return ParsedRecord(stamp: stamp, provider: provider, pid: pid, level: level, fields: f.list)
     }
 
-    /// The program a log belongs to: its folder (`nginx/error.log` → nginx) or its name.
     static func provider(_ plan: LinuxSourcePlan) -> String {
         if let slash = plan.channel.firstIndex(of: "/") { return String(plan.channel[..<slash]) }
         let name = plan.channel
         return name.hasSuffix(".log") ? String(name.dropLast(4)) : name
     }
 
-    /// `key=value` and `key="quoted value"` pairs; client addresses also become `IpAddress`.
     static func keyValues(_ s: Substring, into f: inout LinuxFields) {
         var i = s.startIndex
         var seen = Set<String>()
@@ -133,7 +126,7 @@ struct GenericTextFormat: TextLogFormat {
                 i = vEnd
             }
             guard !key.isEmpty, key.first!.isLetter, key.count <= 40 else { continue }
-            // Only whole words: `?page=1&x=2` inside a URL is not a field of the log line.
+
             if keyStart > s.startIndex, !" ,;\t([{".contains(s[s.index(before: keyStart)]) { continue }
             let value = s[vStart..<vEnd]
             let name = TextFormats.safeName(String(key))
@@ -143,7 +136,6 @@ struct GenericTextFormat: TextLogFormat {
         }
     }
 
-    /// nginx error log: `…, client: 1.2.3.4, server: _, request: "GET / HTTP/1.1", host: "x"`.
     static func nginxTail(_ s: Substring, into f: inout LinuxFields) {
         guard let r = s.range(of: ", client: ") else { return }
         let tail = s[r.lowerBound...]

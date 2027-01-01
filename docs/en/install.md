@@ -20,7 +20,7 @@ nav_order: 2
 
 ## Installing a release
 
-1. Open the [latest release](https://github.com/thxStuck/DayBook/releases/latest) and
+1. Open the latest release and
    download `DayBookEvtxMacOS-<version>-arm64.zip`.
 2. Unzip it and move `DayBookEvtxMacOS.app` to Applications.
 3. To verify the download, compare its SHA-256 with the value in the release notes:
@@ -80,23 +80,19 @@ defaults delete app.daybook.evtx AppleLanguages
 
 - **Help → DayBookEvtxMacOS Help** (⌘?) opens this documentation in the system help window, without
   internet access. The search field of the Help menu searches it too.
-- The same menu has the documentation and the DQL reference online, Report a Bug… and the project
-  page on GitHub.
-- **DayBookEvtxMacOS → About DayBookEvtxMacOS** shows the version, links and third-party components
+- **DayBookEvtxMacOS → About DayBookEvtxMacOS** shows the version and third-party components
   with their licences.
 
 ## Building from source
 
 ```bash
-git clone https://github.com/thxStuck/DayBook.git
-cd DayBook
 scripts/build.sh
-open build/DayBookEvtxMacOS.app
+open build/0.4/DayBookEvtxMacOS.app
 ```
 
 The script builds:
 
-- the app in Release configuration — `build/DayBookEvtxMacOS.app`;
+- the app in Release configuration — `build/0.4/DayBookEvtxMacOS.app`;
 - the command-line tool — `Packages/DaybookKit/.build/release/evtxdump`
   (see [Export and command line](export-cli.html)).
 

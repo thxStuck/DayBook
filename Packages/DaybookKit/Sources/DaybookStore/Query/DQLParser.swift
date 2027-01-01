@@ -1,25 +1,15 @@
 import Foundation
 
-// DQL — DayBook Query Language. A pipeline in the spirit of PDQL / KQL:
-//
-//   EventID = 4624 and LogonType in (3, 10) and not TargetUserName endswith "$"
-//   | group by IpAddress, TargetUserName
-//   | sort count desc
-//   | limit 100
-//
-// The text is parsed into an AST and executed as set operations over posting lists.
-// It is never turned into SQL, so there is nothing to inject into.
-
 public struct DQLError: Error, Equatable, Sendable, CustomStringConvertible {
     public let message: String
-    /// Character offset in the query text (for highlighting).
+
     public let position: Int
     public var description: String { message }
 }
 
 public enum DQLOp: String, Sendable, Hashable {
-    case eq = "="                 // case-insensitive equality
-    case eqExact = "=="           // case-sensitive equality
+    case eq = "="
+    case eqExact = "=="
     case ne = "!="
     case lt = "<", le = "<=", gt = ">", ge = ">="
     case contains, notContains = "!contains", startswith, endswith, like, matches, cidr
@@ -33,11 +23,11 @@ public indirect enum DQLExpr: Hashable, Sendable {
     case inList(field: String, values: [String])
     case exists(field: String)
     case between(field: String, low: String, high: String)
-    /// Bare string: substring search across every field value.
+
     case text(String)
-    /// `true` / `false` (used by compiled detection rules for impossible / empty parts).
+
     case constant(Bool)
-    /// Compares two fields of the same event: Image endswith `OriginalFileName`.
+
     case fieldCompare(field: String, op: DQLOp, other: String)
 }
 
@@ -57,10 +47,10 @@ public struct DQLQuery: Equatable, Sendable {
 }
 
 enum DQLToken: Equatable {
-    case word(String)           // identifiers, bare values, keywords, numbers
-    case string(String)         // "…" or '…'
-    case field(String)          // `quoted field name`
-    case op(String)             // = == != < <= > >= ~ !~
+    case word(String)
+    case string(String)
+    case field(String)
+    case op(String)
     case lparen, rparen, comma, pipe
     case end
 }
@@ -91,8 +81,7 @@ struct DQLLexer {
                     let d = chars[i]
                     if d == "\\", i + 1 < chars.count, quote != "`" {
                         let n = chars[i + 1]
-                        // Only quotes and backslashes are escapes, so Windows paths
-                        // like "C:\Windows\Temp" can be typed as-is.
+
                         if n == quote || n == "\\" { s.append(n); i += 2; continue }
                         s.append(d); i += 1; continue
                     }
@@ -176,7 +165,6 @@ public enum DQLParser {
             return q
         }
 
-        /// AND-combines pipeline stages into one flat conjunction.
         static func combine(_ a: DQLExpr?, _ b: DQLExpr) -> DQLExpr {
             guard let a else { return b }
             let left: [DQLExpr] = if case let .and(xs) = a { xs } else { [a] }
@@ -243,7 +231,6 @@ public enum DQLParser {
             }
         }
 
-        // expression := and ('or' and)*
         mutating func expression() throws -> DQLExpr {
             depth += 1
             defer { depth -= 1 }
@@ -253,7 +240,6 @@ public enum DQLParser {
             return parts.count == 1 ? parts[0] : .or(parts)
         }
 
-        // conjunction := unary (('and')? unary)*  — juxtaposition means AND
         mutating func conjunction() throws -> DQLExpr {
             var parts = [try unary()]
             while true {
@@ -288,7 +274,7 @@ public enum DQLParser {
                 return .text(s)
             }
             if case let .word(w) = tok, ["true", "false"].contains(w.lowercased()) {
-                // A bare true/false is a constant; "true = x" would be a field comparison.
+
                 if i + 1 < tokens.count, case .op = tokens[i + 1].0 {} else {
                     advance()
                     return .constant(w.lowercased() == "true")
@@ -302,7 +288,7 @@ public enum DQLParser {
             if accept("exists") { return .exists(field: field) }
             if accept("in") { return .inList(field: field, values: try valueList()) }
             if isKeyword("not") {
-                // field not in (...) / field not contains "x"
+
                 advance()
                 if accept("in") { return .not(.inList(field: field, values: try valueList())) }
                 if accept("contains") { return .compare(field: field, op: .notContains, value: try value()) }
@@ -346,7 +332,7 @@ public enum DQLParser {
                 throw error(String(localized: "После «\(field)» ожидается оператор (=, !=, <, >, contains, in, …)"))
             }
             if case let .field(other) = tok {
-                // A backquoted right-hand side names a field of the same event.
+
                 guard [.eq, .eqExact, .ne, .contains, .startswith, .endswith].contains(op) else {
                     throw error(String(localized: "Сравнение двух полей поддерживает =, ==, !=, contains, startswith, endswith"))
                 }

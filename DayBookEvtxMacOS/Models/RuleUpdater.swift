@@ -3,10 +3,6 @@ import DaybookSigma
 import Foundation
 import Observation
 
-/// "Update Sigma rules": compares the installed rule pack with the latest SigmaHQ release and the
-/// latest commit of the Hayabusa rules, downloads what is newer, checks the archives (SHA-256 that
-/// GitHub publishes for release assets), builds a new pack and installs it in Application Support.
-/// Nothing is downloaded without the analyst's click; the bundled pack stays as the fallback.
 @MainActor @Observable
 final class RuleUpdater {
     static let shared = RuleUpdater()
@@ -16,7 +12,7 @@ final class RuleUpdater {
         var published: String
         var url: URL
         var size: Int
-        /// `sha256:…` as GitHub reports it for the asset.
+
         var digest: String?
     }
 
@@ -83,7 +79,6 @@ final class RuleUpdater {
         var errorDescription: String? { message }
     }
 
-    /// Latest versions on GitHub compared with the installed pack.
     func check() {
         guard !busy else { return }
         state = .checking
@@ -117,8 +112,6 @@ final class RuleUpdater {
         }
     }
 
-    /// A release is newer unless the installed pack names the same tag (packs built before tags
-    /// were recorded carry SigmaHQ's "Release Date: YYYY-MM-DD" instead).
     static func isNewer(_ r: Release, than s: RuleLibrary.PackInfo.Source?) -> Bool {
         guard let s else { return true }
         if !s.tag.isEmpty { return s.tag != r.tag }
@@ -133,7 +126,6 @@ final class RuleUpdater {
         return s.tag != c.sha
     }
 
-    /// Downloads both archives, builds the pack, checks it and installs it.
     func install() {
         guard let plan, !busy else { return }
         Task {
@@ -157,7 +149,7 @@ final class RuleUpdater {
                 let target = RuleLibrary.installedPackURL
                 let message: String = try await Task.detached(priority: .userInitiated) {
                     let (json, s) = try SigmaPackBuilder.build(sigma: sigma, hayabusa: hayabusa)
-                    // The new pack must load and hold a plausible number of rules before it replaces anything.
+
                     let set = try SigmaRuleSet.pack(json)
                     guard s.sigmaWindows >= 500, s.sigmaLinux >= 20, set.rules.count + set.failures.count == s.sigmaWindows + s.sigmaLinux + s.hayabusa else {
                         throw UpdateError(String(localized: "В скачанных архивах слишком мало правил — пакет не установлен"))
@@ -175,7 +167,6 @@ final class RuleUpdater {
         }
     }
 
-    /// Removes the downloaded pack: the rules shipped with the app are used again.
     func revertToBundled() {
         guard !busy else { return }
         do {

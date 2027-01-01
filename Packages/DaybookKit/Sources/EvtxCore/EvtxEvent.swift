@@ -4,48 +4,40 @@ public struct RecordFlags: OptionSet, Sendable, Hashable {
     public let rawValue: UInt32
     public init(rawValue: UInt32) { self.rawValue = rawValue }
 
-    /// Chunk lies past the header's (stale) chunk count but holds newer records.
     public static let beyondHeader = RecordFlags(rawValue: 1 << 0)
-    /// Chunk lies past the header's chunk count and holds older records (leftovers).
+
     public static let staleChunk = RecordFlags(rawValue: 1 << 1)
     public static let chunkHeaderCRC = RecordFlags(rawValue: 1 << 2)
     public static let chunkDataCRC = RecordFlags(rawValue: 1 << 3)
-    /// Recovered from chunk slack space.
+
     public static let carved = RecordFlags(rawValue: 1 << 4)
     public static let parseError = RecordFlags(rawValue: 1 << 5)
     public static let sizeMismatch = RecordFlags(rawValue: 1 << 6)
-    /// Template taken from another chunk (carved records).
+
     public static let foreignTemplate = RecordFlags(rawValue: 1 << 7)
-    /// No template found; values emitted as `Value[n]`.
+
     public static let missingTemplate = RecordFlags(rawValue: 1 << 8)
-    /// TimeCreated and the record's written time differ by more than the tolerance.
+
     public static let timeSkew = RecordFlags(rawValue: 1 << 9)
-    /// Text contained unpaired UTF-16 surrogates (rendered as U+FFFD).
+
     public static let invalidText = RecordFlags(rawValue: 1 << 10)
-    /// Identical copies of this event (same computer, channel, record id, time and event
-    /// id) were found in other files or in slack and collapsed into it; their locations
-    /// are kept in the case (`dup` table).
+
     public static let duplicate = RecordFlags(rawValue: 1 << 11)
-    /// Live record found after skipping a corrupted stretch of its chunk (other parsers
-    /// stop at the corruption and never show these).
+
     public static let afterGap = RecordFlags(rawValue: 1 << 12)
-    /// Text logs: the line has no year (classic syslog), it was inferred from the file's dates.
+
     public static let yearInferred = RecordFlags(rawValue: 1 << 13)
-    /// Text logs: the line has no time zone; the system's zone from the collection was assumed.
+
     public static let zoneAssumed = RecordFlags(rawValue: 1 << 14)
-    /// The record has no time of its own (shell history without timestamps); the source file's
-    /// modification time is used, and records keep their order in the file.
+
     public static let timeFromFile = RecordFlags(rawValue: 1 << 15)
-    /// A compressed value could not be unpacked (for example zstd in a systemd journal).
+
     public static let notDecompressed = RecordFlags(rawValue: 1 << 16)
-    /// The line matched no known format; it is kept whole in `Message`.
+
     public static let unparsed = RecordFlags(rawValue: 1 << 17)
-    /// The record has no time of its own; it has the time of the record before it (or after it, at
-    /// the start of a file), so its place in the file's order is kept.
+
     public static let timeCarried = RecordFlags(rawValue: 1 << 18)
 
-    /// Names used in queries (`flag = …`), exports and the `@Flag` posting lists. The order is
-    /// part of the case format: names are interned in this order.
     public static let names: [(RecordFlags, String)] = [
         (.carved, "carved"), (.beyondHeader, "beyondHeader"), (.staleChunk, "stale"), (.afterGap, "afterGap"),
         (.parseError, "parseError"), (.chunkDataCRC, "crcMismatch"), (.chunkHeaderCRC, "headerCrcMismatch"),
@@ -68,7 +60,6 @@ public struct EvtxField: Sendable, Equatable {
     }
 }
 
-/// Structured form of one record: System properties plus flattened event data.
 public struct EvtxEvent: Sendable {
     public var recordId: UInt64 = 0
     public var writtenTime: Int64 = 0
@@ -91,13 +82,12 @@ public struct EvtxEvent: Sendable {
     public var threadId: UInt32?
     public var activityId: String?
     public var relatedActivityId: String?
-    /// EventData / UserData / RenderingInfo / ProcessingErrorData items in document order.
+
     public var fields: [EvtxField] = []
     public var flags: RecordFlags = []
 
     public init() {}
 
-    /// System/TimeCreated when present, else the record header's written time.
     public var timestamp: Int64 { timeCreated ?? writtenTime }
 
     public func field(_ name: String) -> String? {
@@ -105,7 +95,6 @@ public struct EvtxEvent: Sendable {
     }
 }
 
-/// Builds an `EvtxEvent` from the rendered document.
 struct EventExtractor: BinXmlVisitor {
     var event = EvtxEvent()
     let systemOnly: Bool
@@ -244,7 +233,6 @@ struct EventExtractor: BinXmlVisitor {
         }
     }
 
-    /// Parses `YYYY-MM-DDTHH:MM:SS[.fffffff]Z` (used when TimeCreated is stored as text).
     static func parseISO(_ s: String) -> Int64? {
         let u = Array(s.utf8)
         guard u.count >= 19 else { return nil }

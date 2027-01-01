@@ -1,0 +1,94 @@
+{
+  "AmcacheParser": {
+    "url": "https://download.ericzimmermanstools.com/net/AmcacheParser.zip",
+    "sha256": "b833220ef63f695e4a5a14292ac80b869ce7bf24a81d15df2a5aabefea95caf7"
+  },
+  "AppCompatCacheParser": {
+    "url": "https://download.ericzimmermanstools.com/net/AppCompatCacheParser.zip",
+    "sha256": "161e7ac8710954fe3b4b0c2181603f100825c0dfedcbab48bd0296f07ed1072f"
+  },
+  "JLECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/JLECmd.zip",
+    "sha256": "c161975655aa41c4d8347bd07c93ec5f7f83cecad1aaef9ba2d3430107cb7000"
+  },
+  "LECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/LECmd.zip",
+    "sha256": "e36c455765bb3dc0e692dd31d09314032b620c901fe77b559c38cd33d0ce1ec6"
+  },
+  "MFTECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/MFTECmd.zip",
+    "sha256": "3f732f6f1f6fe46935ac9a7211c417def58268c0ca9b916b17b83f61d96ee4a3"
+  },
+  "PECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/PECmd.zip",
+    "sha256": "85d1d54ce2668a58fcc7b41b62bfa156845c887f7ada3d52241fc89421750a91"
+  },
+  "RBCmd": {
+    "url": "https://download.ericzimmermanstools.com/net/RBCmd.zip",
+    "sha256": "27104003934b9e64f6d659f69e5c2db7ed3df95ff2fdb8f583be1607869cde8e"
+  },
+  "RecentFileCacheParser": {
+    "url": "https://download.ericzimmermanstools.com/net/RecentFileCacheParser.zip",
+    "sha256": "2236ebe7923cb0cdb2ccf81cd8c07afdcd8b276d730a8b41bf2b098fe4095dd1"
+  },
+  "RECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/RECmd.zip",
+    "sha256": "49e2112eb38f1e6f6c294805bd235eb709d185a20a49e0d15b32c2cc1fde137d"
+  },
+  "rla": {
+    "url": "https://download.ericzimmermanstools.com/net/rla.zip",
+    "sha256": "adc2ba1a4fa08952d86e8763fe60b06506a0d0c48da81b5891c7cd1a4c1fa2f6"
+  },
+  "SBECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/SBECmd.zip",
+    "sha256": "0edbd226b5a95ae504810dda3479bd0919cd38edc90ea8daf1a9d6d7b693f34d"
+  },
+  "SQLECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/SQLECmd.zip",
+    "sha256": "2636e8de38bb12a98c1bbc24af20f62da42616e43f517e944bd5b6ae52db7f31"
+  },
+  "SrumECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/SrumECmd.zip",
+    "sha256": "95f506eeed49f32b3c4e0f00dd5baf442920e76ac4f474dd9fc3105efa77e5e5"
+  },
+  "SumECmd": {
+    "url": "https://download.ericzimmermanstools.com/net/SumECmd.zip",
+    "sha256": "6babb3c331baebb28245a2a31ee8e7558df0b3484f1063deb6a20acf1354ae80"
+  },
+  "WxTCmd": {
+    "url": "https://download.ericzimmermanstools.com/net/WxTCmd.zip",
+    "sha256": "d63ba20564a62eaced189b44cb27c021271b1e96fcc087d1a5404e9ffb835079"
+  },
+  "rr-pin": {
+    "url": "https://codeload.github.com/keydet89/RegRipper3.0/zip/4739f3106af0c35cf46bd3df20ee15a5b7841330",
+    "sha256": "d9ad5ab3b25f31025cd72738aec0f347a5901446360732a62bf047b8608b019e"
+  },
+  "parse": {
+    "url": "https://cpan.metacpan.org/authors/id/J/JM/JMACFARLA/Parse-Win32Registry-1.1.tar.gz",
+    "sha256": "c163b202be6ad7b58f4846494ff72b8c9a979683ca994e4380e9ac6564dc05ba"
+  },
+  "dissect.util": {
+    "url": "https://files.pythonhosted.org/packages/f6/b0/497528520d16c9c3040a6d275a8605812d9166002b3361bbe365831c03ec/dissect_util-3.24-py3-none-any.whl",
+    "sha256": "031f91d7523818a3aced4d17594996bcc39bc4d93ffacc0b15a7b718c9b437cb"
+  },
+  "dissect.cstruct": {
+    "url": "https://files.pythonhosted.org/packages/37/1c/dc626b1b0e477546c8e80d8cb028442ef4602af276c405f7a5ccc85b0b5a/dissect_cstruct-4.7-py3-none-any.whl",
+    "sha256": "0427621ce67baa3106df2dc63a320d0a7f5c2da88ba3faf2ef5886a1a6b458fd"
+  },
+  "dissect.esedb": {
+    "url": "https://files.pythonhosted.org/packages/88/7c/e23885a634f4463d28d327d941b65776685ed79272d5dfc5ddcf1fea293d/dissect_esedb-3.18-py3-none-any.whl",
+    "sha256": "34e366b6d9373810388d73a1531a72a6a8521e69aef6caf4741f8657fc10681b"
+  },
+  "x64": {
+    "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-osx-x64.tar.gz",
+    "sha256": "d8ff8ec4cf6d5b55f30a144e24b6127a0fcf14ba1a0f88eeee29a6c1fe1288d2"
+  },
+  "dissect.etl": {
+    "url": "https://files.pythonhosted.org/packages/67/9d/c6dbb38211c5435a5eafc85daf136c4b3216804dd69b5f5756955b8eb66d/dissect_etl-3.14-py3-none-any.whl",
+    "sha256": "9487d8a4bae31a48fb1311f2df6bc1d245bca532049fd7403c82992ea35058d9"
+  },
+  "defusedxml": {
+    "url": "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl",
+    "sha256": "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61"
+  }
+}

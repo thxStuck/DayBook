@@ -1,7 +1,5 @@
 import Foundation
 
-/// Multi-pattern substring search (Aho–Corasick) over lowercased UTF-8 bytes, as a dense
-/// DFA over byte classes (bytes that occur in no needle share class 0).
 struct AhoCorasick {
     let classOf: [UInt8]
     let classCount: Int
@@ -23,7 +21,6 @@ struct AhoCorasick {
         classCount = n
         lengths = needles.map(\.count)
 
-        // Trie (goto) as sparse edges, then BFS for failure links and the full DFA.
         var edges: [Int: Int32] = [:]
         var term: [Int32] = [-1]
         for (i, needle) in needles.enumerated() {
@@ -75,7 +72,6 @@ struct AhoCorasick {
         dictLink = dict
     }
 
-    /// Calls `match(needle, endIndex)` for every occurrence of every needle.
     @inline(__always)
     func scan(_ text: UnsafeBufferPointer<UInt8>, _ match: (Int, Int) -> Void) {
         var node = 0
@@ -97,7 +93,6 @@ struct AhoCorasick {
     }
 }
 
-/// `*` / `?` glob over lowercased UTF-8 (`?` = one Unicode scalar), anchored at both ends.
 struct ByteGlob {
     let pattern: [UInt8]
 
@@ -134,20 +129,17 @@ struct ByteGlob {
 }
 
 extension DQLEngine {
-    /// Evaluates many contains / startswith / endswith / like predicates at once and puts
-    /// the results in the pattern cache. Every distinct value of a field is lowercased and
-    /// scanned once for all needles of that field (Aho–Corasick) instead of one dictionary
-    /// search per predicate — this is what makes running thousands of detection rules fast.
+
     public func prefetch(_ requests: [(field: String, op: DQLOp, value: String)]) throws {
         struct Group {
-            var needles: [String: Int] = [:]      // lowercased needle → index
+            var needles: [String: Int] = [:]
             var needleList: [[UInt8]] = []
             var uses: [(original: String, needle: Int, mode: PatternMode)] = []
             var globs: [String: Int] = [:]
             var globList: [ByteGlob] = []
             var globUses: [(original: String, glob: Int)] = []
         }
-        // Bucket requests per field first (in-place appends), then build each group once.
+
         var buckets: [UInt32: [(original: String, mode: PatternMode)]] = [:]
         for r in requests {
             guard case let .key(k, _) = try? resolve(r.field), !r.value.isEmpty else { continue }
@@ -193,7 +185,7 @@ extension DQLEngine {
 
         for (k, g) in groups {
             try checkCancel()
-            // Automata over at most ~64k needle bytes each (bounded DFA size).
+
             var automata: [(ac: AhoCorasick, offset: Int)] = []
             var start = 0
             while start < g.needleList.count {

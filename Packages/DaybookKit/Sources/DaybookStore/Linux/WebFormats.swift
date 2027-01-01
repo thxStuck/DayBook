@@ -1,8 +1,6 @@
 import EvtxCore
 import Foundation
 
-/// Apache / nginx access logs in the common or combined format, with whatever the server appends
-/// after the user agent kept as `key=value` fields (`rt=0.061 urt="0.061" rid=…`).
 struct AccessLogFormat: TextLogFormat {
     var name: String { "access" }
 
@@ -81,8 +79,6 @@ struct AccessLogFormat: TextLogFormat {
     }
 }
 
-/// One JSON object per line (application logs, nginx `log_format … escape=json`). Nested objects
-/// are flattened (`a.b`), the time is taken from the usual keys.
 struct JsonLinesFormat: TextLogFormat {
     var name: String { "jsonl" }
     static let timeKeys = ["@timestamp", "timestamp", "time", "ts", "datetime", "date", "time_iso8601", "time_local",

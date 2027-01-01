@@ -1,7 +1,5 @@
 import Foundation
 
-// Bounds-checked little-endian reads. All Apple platforms are little-endian, so the
-// raw unaligned loads already have the on-disk byte order.
 extension UnsafeRawBufferPointer {
     @inline(__always)
     func checkRange(_ offset: Int, _ length: Int) throws {
@@ -23,15 +21,13 @@ extension UnsafeRawBufferPointer {
         try checkRange(o, 8); return loadUnaligned(fromByteOffset: o, as: UInt64.self)
     }
 
-    /// Unchecked variants for callers that already validated the range.
     @inline(__always) func u16u(_ o: Int) -> UInt16 { loadUnaligned(fromByteOffset: o, as: UInt16.self) }
     @inline(__always) func u32u(_ o: Int) -> UInt32 { loadUnaligned(fromByteOffset: o, as: UInt32.self) }
     @inline(__always) func u64u(_ o: Int) -> UInt64 { loadUnaligned(fromByteOffset: o, as: UInt64.self) }
 }
 
 enum UTF16Text {
-    /// Decodes `byteCount` bytes of UTF-16LE at `offset`, dropping trailing NULs.
-    /// Sets `invalid` when the data contains unpaired surrogates (rendered as U+FFFD).
+
     static func decode(_ buf: UnsafeRawBufferPointer, _ offset: Int, _ byteCount: Int, invalid: inout Bool) -> String {
         var units = byteCount / 2
         guard units > 0, offset >= 0, offset + units * 2 <= buf.count else { return "" }

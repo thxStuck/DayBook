@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a href="index.html">Contents</a><a class="external" href="https://thxstuck.github.io/DayBook/en/">Documentation online</a></header>
+<header class="top"><a href="index.html">Contents</a></header>
 <main>
 <h1 id="export-and-command-line"><a name="export-and-command-line"></a>Export and command line</h1>
 <nav class="toc"><ul><li><a href="#exporting-events">Exporting events</a></li><li class="sub"><a href="#columns">Columns</a></li><li class="sub"><a href="#xlsx-details">XLSX details</a></li><li><a href="#exporting-detections">Exporting detections</a></li><li><a href="#the-evtxdump-command-line-tool">The evtxdump command-line tool</a></li><li class="sub"><a href="#examples">Examples</a></li><li class="sub"><a href="#differences-from-the-app">Differences from the app</a></li></ul></nav>
@@ -48,7 +48,7 @@
 </ul>
 <div class="callout note"><p class="callout-title">Note</p><p>The event description (the Description / event data column in the table) is built for display and is not exported. All event data is in the <code>EventData</code> column.</p></div>
 <h2 id="exporting-detections"><a name="exporting-detections"></a>Exporting detections</h2>
-<p>On the Detections screen the matched rules can be saved as CSV — plain or for Excel (with the same formula protection). Columns: <code>Level</code>, <code>Rule</code>, <code>Events</code>, <code>Hosts</code>, first and last match in the chosen zone and in UTC, <code>Author</code>, <code>RuleSet</code> (SigmaHQ, Hayabusa or your folder), <code>RulePath</code>, <code>RuleID</code>, <code>Status</code>, <code>Tags</code> (including MITRE ATT&amp;CK techniques), <code>References</code>, <code>License</code> and <code>DQL</code> — the query the rule became.</p>
+<p>On the Detections screen the matched rules can be saved as CSV — plain or for Excel (with the same formula protection). Columns: <code>Level</code>, <code>Rule</code>, <code>Events</code>, <code>Hosts</code>, first and last match in the chosen zone and in UTC, <code>Author</code>, <code>RuleSet</code> (SigmaHQ, Hayabusa, DayBook or your folder), <code>RulePath</code>, <code>RuleID</code>, <code>Status</code>, <code>Tags</code> (including MITRE ATT&amp;CK techniques), <code>References</code>, <code>License</code> and <code>DQL</code> — the query the rule became.</p>
 <h2 id="the-evtxdump-command-line-tool"><a name="the-evtxdump-command-line-tool"></a>The evtxdump command-line tool</h2>
 <p>Built with the app by <code>scripts/build.sh</code>: <code>Packages/DaybookKit/.build/release/evtxdump</code>. It uses the same core as the app.</p>
 <table>
@@ -60,7 +60,7 @@
 <tr><td><code>entities</code></td><td><code>&lt;case&gt; [--rebuild]</code></td><td>Show or rebuild the registry of hosts, users and IPs</td></tr>
 <tr><td><code>sessions</code></td><td><code>&lt;case&gt;</code></td><td>Logon and RDP sessions</td></tr>
 <tr><td><code>processes</code></td><td><code>&lt;case&gt;</code></td><td>Process trees</td></tr>
-<tr><td><code>sigma</code></td><td><code>&lt;case&gt; --pack rules.json [--dir folder] [--rule id\|path] [--compile-only] [--verify] [--top N]</code></td><td>Run Sigma rules. Results are written to the case</td></tr>
+<tr><td><code>sigma</code></td><td><code>&lt;case&gt; --pack rules.json [--dir folder] [--no-builtin] [--rule id\|path] [--compile-only] [--verify] [--top N]</code></td><td>Run Sigma rules. DayBook's built-in rules (AD CS) are added to the pack unless <code>--no-builtin</code> is given. Results are written to the case</td></tr>
 <tr><td><code>export</code></td><td><code>&lt;case&gt; &lt;out.csv\|out.jsonl\|out.xlsx&gt; [&quot;DQL&quot;] [--fields a,b]</code></td><td>Export; the format comes from the extension</td></tr>
 <tr><td><code>stats</code></td><td><code>&lt;files/folders&gt;…</code></td><td>State of files and chunks without creating a case</td></tr>
 <tr><td><code>carve</code></td><td><code>&lt;files/folders&gt;…</code></td><td>Slack recovery statistics</td></tr>

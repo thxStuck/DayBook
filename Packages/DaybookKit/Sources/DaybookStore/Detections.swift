@@ -1,13 +1,10 @@
 import EvtxCore
 import Foundation
 
-/// One detection rule as evaluated against a case (also rules that could not be evaluated,
-/// with the reason), so the analyst sees exactly what ran, how it was translated and why
-/// something was skipped.
-public struct DetectionRule: Sendable, Identifiable, Hashable {
+public struct DetectionRule: Sendable, Identifiable, Hashable, Encodable {
     public var id: Int64 = 0
     public let ruleId: String
-    /// Rule set the rule came from (SigmaHQ, Hayabusa, a custom folder name).
+
     public let source: String
     public let path: String
     public let title: String
@@ -21,17 +18,17 @@ public struct DetectionRule: Sendable, Identifiable, Hashable {
     public let references: [String]
     public let falsePositives: [String]
     public let logsource: String
-    /// DQL that was evaluated (empty when unsupported).
+
     public let query: String
-    /// Event families the rule was evaluated on, with field renames (e.g. "Security 4688: Image→NewProcessName").
+
     public let variants: [String]
-    /// Rule fields that never occur in this case (conditions on them are false; `null` is true).
+
     public let absentFields: [String]
-    /// Why the rule was not evaluated (unsupported syntax / logsource / parse error).
+
     public let unsupported: String?
-    /// Evaluation error (e.g. invalid regular expression).
+
     public let error: String?
-    /// Evaluation caveats (e.g. values a regular expression could not check within the time limit).
+
     public var warnings: [String] = []
     public var hits = 0
     public var hosts = 0
@@ -64,7 +61,6 @@ public struct DetectionRule: Sendable, Identifiable, Hashable {
         self.error = error
     }
 
-    /// Sort weight of `level` (critical first).
     public var levelRank: Int { Self.rank(level) }
 
     public static func rank(_ level: String?) -> Int {
@@ -104,7 +100,6 @@ enum DetectionSchema {
     }
 }
 
-/// Replaces the stored detection results of a case (own read-write connection; WAL).
 public final class DetectionWriter: @unchecked Sendable {
     private let db: SQLiteDB
 
@@ -113,11 +108,10 @@ public final class DetectionWriter: @unchecked Sendable {
         try db.exec("PRAGMA busy_timeout = 5000")
     }
 
-    /// `hits[i]` are the (time-ordered) event ids of `rules[i]`; `yaml[i]` its source text.
     public func replace(rules: [DetectionRule], yaml: [String], hits: [[UInt32]], meta: [String: String]) throws {
         precondition(rules.count == hits.count && rules.count == yaml.count)
         try db.transaction {
-            // Recreated on every run, so the stored results always match the current schema.
+
             try db.exec("DROP TABLE IF EXISTS det_rule; DROP TABLE IF EXISTS det_hit; DROP TABLE IF EXISTS det_meta;")
             try db.exec(DetectionSchema.create)
             let ins = try db.prepare("""
@@ -149,7 +143,6 @@ public final class DetectionWriter: @unchecked Sendable {
     }
 }
 
-/// Last loaded detection rules (re-read when a new run has finished).
 final class DetectionCache: @unchecked Sendable {
     let lock = NSLock()
     var run: String?
@@ -157,8 +150,7 @@ final class DetectionCache: @unchecked Sendable {
 }
 
 extension CaseStore {
-    /// Rules of the last run, cached until another run finishes (the DQL `rule` field and the
-    /// UI ask for them often).
+
     func cachedDetectionRules() throws -> [DetectionRule] {
         let run = (try? detectionMeta()["finished"]) ?? nil
         if let hit = detectionCache.lock.withLock({ detectionCache.run == run && run != nil ? detectionCache.rules : nil }) { return hit }
@@ -170,7 +162,6 @@ extension CaseStore {
         return rules
     }
 
-    /// True when detections were run for this case.
     public func hasDetections() -> Bool {
         (try? queryLock.withLock {
             try queryDB.scalar("SELECT count(*) FROM sqlite_master WHERE name = 'det_meta'")
@@ -187,7 +178,6 @@ extension CaseStore {
         }
     }
 
-    /// All rules of the last detection run (without their YAML text).
     public func detectionRules() throws -> [DetectionRule] {
         try queryLock.withLock {
             guard try queryDB.scalar("SELECT count(*) FROM sqlite_master WHERE name = 'det_rule'") == 1 else { return [] }
@@ -228,7 +218,6 @@ extension CaseStore {
         }
     }
 
-    /// Hit event ids (time-ordered) of the given stored rules, unioned.
     public func detectionHits(_ ids: [Int64]) throws -> [UInt32] {
         guard !ids.isEmpty else { return [] }
         let lists: [[UInt32]] = try queryLock.withLock {
@@ -248,7 +237,6 @@ extension CaseStore {
         return IdSet.union(lists, universe: eventCount)
     }
 
-    /// Stored rules whose id, title (case-insensitive; `*` / `?` wildcards) or level matches.
     func detectionRuleIds(matching value: String) throws -> [Int64] {
         let rules = try cachedDetectionRules()
         let v = value.lowercased()
@@ -287,7 +275,6 @@ extension CaseStore {
         }.map(\.id)
     }
 
-    /// Stored rules that matched one event.
     public func detections(forEvent id: UInt32) throws -> [DetectionRule] {
         let rules = try cachedDetectionRules().filter { $0.hits > 0 }
         var out: [DetectionRule] = []
@@ -300,8 +287,6 @@ extension CaseStore {
     }
 }
 
-/// Matched rules as CSV for reports: one row per rule, with the rule author (required by the
-/// Detection Rule License 1.1 for messages based on matches) and the exact DQL that was evaluated.
 public enum DetectionExport {
     public static func csv(_ rules: [DetectionRule], excel: Bool, zoneLabel: String,
                            formatLocal: (Int64) -> String) -> String {
@@ -312,7 +297,8 @@ public enum DetectionExport {
                       "Author", "RuleSet", "RulePath", "RuleID", "Status", "Tags", "References", "License", "DQL"]
         out += header.map(cell).joined(separator: sep) + "\r\n"
         for r in rules {
-            let license = r.source == "SigmaHQ" || r.source == "Hayabusa" ? "Detection Rule License (DRL) 1.1" : ""
+            let license = r.source == "SigmaHQ" || r.source == "Hayabusa" ? "Detection Rule License (DRL) 1.1"
+                : r.source == "DayBook" ? "DayBook (LICENSE)" : ""
             let row = [r.level ?? "", r.title, String(r.hits), String(r.hosts),
                        r.firstTs.map(formatLocal) ?? "", r.lastTs.map(formatLocal) ?? "",
                        r.firstTs.map(FileTime.iso8601) ?? "", r.lastTs.map(FileTime.iso8601) ?? "",

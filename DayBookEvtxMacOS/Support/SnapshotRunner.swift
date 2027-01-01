@@ -3,16 +3,12 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-/// `-snapshot <dir>` (together with `-openCase <case>`): plays a fixed UI scenario, renders
-/// the app's own window into PNG files after each step, writes a text report and quits.
-/// Used for automated UI checks without screen recording or controlling the desktop.
 @MainActor
 enum SnapshotRunner {
     private static var started = false
-    /// Keeps App Nap off: runs are launched in the background, where timers would be throttled.
+
     private static var activity: ActivityToken?
-    /// The app was launched for automated snapshots (vibrant materials are not captured by the
-    /// window snapshot, so some views use a solid background then).
+
     static let active = ProcessInfo.processInfo.arguments.contains("-snapshot")
 
     static func runIfRequested(app: AppModel) {
@@ -26,17 +22,16 @@ enum SnapshotRunner {
             var report = ""
             @MainActor func log(_ s: String) { report += s + "\n" }
             func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
-            /// Waits until the running query has finished (debug builds are slow).
+
             @MainActor func settle() async {
                 try? await Task.sleep(nanoseconds: 200_000_000)
                 for _ in 0..<200 where app.caseModel?.querying == true { try? await Task.sleep(nanoseconds: 100_000_000) }
             }
             await pause(1.0)
             if let w = NSApp.windows.first(where: { $0.isVisible }) {
-                // Resizing must not overwrite the window frame and column widths that the user's
-                // own launches restore (AppKit saves both into the standard settings by itself).
+
                 w.setFrameAutosaveName("")
-                func stopAutosave(_ v: NSView) {
+                @MainActor func stopAutosave(_ v: NSView) {
                     if let split = v as? NSSplitView { split.autosaveName = nil }
                     v.subviews.forEach(stopAutosave)
                 }
@@ -44,7 +39,7 @@ enum SnapshotRunner {
                 w.setFrame(NSRect(x: 40, y: 40, width: 1700, height: 1000), display: true)
             }
             await pause(1.5)
-            // `-importLogs … -snapshot …`: the scripted import runs first (the app's own import path).
+
             for _ in 0..<2400 where app.importState != nil && app.importState?.error == nil { await pause(0.25) }
             if let error = app.importState?.error { log("import failed: \(error)") }
             await pause(1.0)
@@ -54,9 +49,7 @@ enum SnapshotRunner {
                 NSApp.terminate(nil)
                 return
             }
-            // `-snapshotStress <rounds>`: switches sections, the details panel and the sidebar in
-            // quick succession (the way a user clicks around); progress.txt names the last step,
-            // so a crash points at the transition that caused it.
+
             if let s = ProcessInfo.processInfo.arguments.firstIndex(of: "-snapshotStress") {
                 let args = ProcessInfo.processInfo.arguments
                 let rounds = s + 1 < args.count ? Int(args[s + 1]) ?? 5 : 5
@@ -84,8 +77,7 @@ enum SnapshotRunner {
                 NSApp.terminate(nil)
                 return
             }
-            // `-snapshotLayout`: every section at several window sizes; reports AppKit views that
-            // extend beyond the window (content pushed off-screen by too-large minimum widths).
+
             if ProcessInfo.processInfo.arguments.contains("-snapshotLayout") {
                 for size in [CGSize(width: 1100, height: 640), CGSize(width: 1280, height: 800), CGSize(width: 1700, height: 1000)] {
                     NSApp.windows.first(where: { $0.isVisible })?.setFrame(NSRect(x: 40, y: 40, width: size.width, height: size.height), display: true)
@@ -133,7 +125,22 @@ enum SnapshotRunner {
                 }
                 snap(dir, step)
             }
-            // `-snapshotRules [install]`: "Update Sigma rules" against GitHub, then detections with the pack in use.
+            if let i = args.firstIndex(of: "-snapshotSearch"), i + 1 < args.count {
+                model.mode = .artifacts
+                await pause(1)
+                state("artifacts")
+                model.showSource("missing.evtx", query: "false")
+                await settle()
+                model.showQuery(DQLExpr.text(args[i + 1]).dql)
+                await settle()
+                if let id = model.rows.eventId(at: 0) { model.showDetails = true; model.select(id) }
+                await pause(0.7)
+                state("search")
+                try? report.write(to: dir.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+                NSApp.terminate(nil)
+                return
+            }
+
             if let r = ProcessInfo.processInfo.arguments.firstIndex(of: "-snapshotRules") {
                 let args = ProcessInfo.processInfo.arguments
                 try? FileManager.default.removeItem(at: RuleLibrary.installedPackURL.deletingLastPathComponent())
@@ -194,17 +201,16 @@ enum SnapshotRunner {
             for _ in 0..<30 where model.detail?.sourceState == .pending { await pause(0.1) }
             log("   detail fields=\(model.detail?.fields.count ?? -1) source=\(model.detail.map { "\($0.sourceState)" } ?? "-") xml=\(model.detail?.xml != nil) raw=\(model.detail?.raw?.count ?? 0)")
 
-            if let preset = Presets.all.flatMap(\.items).first(where: { $0.query.contains("FromBase64String") }) {
+            for preset in Presets.all.flatMap(\.items) {
                 model.runQuery(text: preset.query)
-                await pause(1.5)
-                log("   preset '\(preset.title)': \(model.result.count) events, error=\(model.queryError ?? "-")")
+                await settle()
+                log("   preset '\(preset.title)': \(model.result.count) events, groups=\(model.groups.count), error=\(model.queryError ?? "-")")
             }
             model.runQuery(text: "")
-            model.setTimeWindow(from: model.formatter.parse("2026-09-30 10:00"), to: model.formatter.parse("2026-09-30 12:00"))
+            model.setTimeWindow(from: model.formatter.parse("2001-09-30 10:00"), to: model.formatter.parse("2001-09-30 12:00"))
             await pause(1.5)
             state("5-timewindow")
 
-            // Phase 4: entity registry, descriptions and timeline.
             model.setTimeWindow(from: nil, to: nil)
             model.runQuery(text: "EventID in (4624, 4625, 4688, 4769, 4720, 7045, 4104)")
             await pause(1.5)
@@ -213,7 +219,7 @@ enum SnapshotRunner {
             }
             model.mode = .users
             await pause(1.5)
-            // The busiest non-builtin account, whatever the case contains.
+
             let person = model.entities[.user]?.filter { !$0.builtin }.max { $0.events < $1.events }
             if let person { model.selectEntity(person) }
             await pause(1.0)
@@ -222,8 +228,7 @@ enum SnapshotRunner {
             model.mode = .hosts
             await pause(1.0)
             state("7-hosts")
-            // A jump to an entity's events is a new search: a query left from earlier work must
-            // not narrow it (a rule query once hid every event of an IP).
+
             model.runQuery(text: "EventID = 4625")
             await settle()
             if let ip = model.entities[.ip]?.max(by: { $0.events < $1.events }) {
@@ -233,7 +238,7 @@ enum SnapshotRunner {
             }
             model.runQuery(text: "")
             model.clearFilters()
-            // The least active host: a timeline scoped to one machine.
+
             if let host = model.entities[.host]?.min(by: { $0.events < $1.events }) {
                 model.showEvents(of: [host], timeline: true)
             }
@@ -252,7 +257,6 @@ enum SnapshotRunner {
                 model.runQuery(text: "")
             }
 
-            // Phase 5: sessions and process trees.
             model.mode = .sessions
             for _ in 0..<40 where model.sessions == nil { await pause(0.25) }
             if let a = model.sessions {
@@ -289,7 +293,7 @@ enum SnapshotRunner {
                     log("   4688 process query: \(q.prefix(180)) -> \(model.result.count) events, error=\(model.queryError ?? "-")")
                 }
             }
-            // Phase 6: detections (optionally re-run from the app bundle's rule pack).
+
             if ProcessInfo.processInfo.arguments.contains("-snapshotRunDetections") {
                 let t0 = Date()
                 model.runDetections()
@@ -301,7 +305,7 @@ enum SnapshotRunner {
             if let list = model.detections, let top = list.filter({ $0.hits > 0 }).max(by: { ($0.levelRank, $0.hits) < ($1.levelRank, $1.hits) }) {
                 log("   detections: rules=\(list.count) withHits=\(list.filter { $0.hits > 0 }.count) top='\(top.title)' hits=\(top.hits)")
                 model.selectedDetection = top.id
-                await pause(1.2)   // the inspector closes with an animation
+                await pause(1.2)
                 state("13-detections")
                 model.showDetection(top)
                 await settle()
@@ -324,7 +328,6 @@ enum SnapshotRunner {
             }
             model.mode = .events
 
-            // Export through the same code path as the toolbar, without the save panel.
             for format in ProcessInfo.processInfo.arguments.contains("-snapshotExport") ? [ExportFormat.csvExcel, .jsonl] : [] {
                 let url = dir.appendingPathComponent("export.\(format == .jsonl ? "jsonl" : "csv")")
                 let zone = model.timeZone
@@ -338,9 +341,6 @@ enum SnapshotRunner {
         }
     }
 
-    /// AppKit views (tables, lists, fields) whose frame leaves the window horizontally.
-    /// Linux (UAC) case: sections, every Linux preset, a syslog line and a wtmp record in the
-    /// details, the log viewer, entities and the case information.
     static func linuxScenario(_ model: CaseModel, dir: URL, log: (String) -> Void, settle: () async -> Void,
                               pause: (Double) async -> Void) async {
         func rows(_ m: CaseModel, _ n: Int = 3) {
@@ -435,12 +435,12 @@ enum SnapshotRunner {
             if !v.isHidden, v.alphaValue > 0, v.bounds.width > 4 {
                 let f = v.convert(v.bounds, to: root)
                 let isVisibleKind = v is NSScrollView || v is NSTextField || v is NSButton || v is NSSegmentedControl
-                // Entirely right of the window = a collapsed inspector (hidden), not overflow.
+
                 if isVisibleKind, f.minX < width, f.minX < -2 || f.maxX > width + 2 {
                     bad.append("\(type(of: v)) x=\(Int(f.minX))…\(Int(f.maxX))")
                 }
             }
-            // Content inside a scroll view (table cells scrolled sideways) is clipped, not overflow.
+
             if v is NSScrollView { return }
             v.subviews.forEach(walk)
         }
@@ -448,7 +448,6 @@ enum SnapshotRunner {
         return bad.isEmpty ? "ok (width \(Int(width)))" : "OVERFLOW (width \(Int(width))): " + bad.prefix(6).joined(separator: "; ")
     }
 
-    /// Renders the window's layer tree (SwiftUI and AppKit content) into a PNG.
     static func snap(_ dir: URL, _ name: String) {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
               let root = window.contentView?.superview ?? window.contentView else { return }
@@ -478,8 +477,6 @@ enum SnapshotRunner {
         try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name + ".png"))
     }
 
-    /// Pure SwiftUI views (the details inspector) rendered on their own: window layer
-    /// rendering cannot draw the system glass materials around them.
     static func snapView<V: View>(_ dir: URL, _ name: String, _ view: V, size: CGSize) {
         let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height, alignment: .top)
             .background(Color(nsColor: .windowBackgroundColor)))

@@ -1,0 +1,8 @@
+#!/bin/zsh
+set -eu
+root=${0:A:h}
+for cli in "$root/build/0.4/DayBookEvtxMacOS.app/Contents/MacOS/daybook" "$root/Packages/DaybookKit/.build/release/daybook" "$root/Packages/DaybookKit/.build/debug/daybook"; do
+    if [[ -x "$cli" ]]; then exec "$cli" "$@"; fi
+done
+echo 'Build first with scripts/build.sh' >&2
+exit 1

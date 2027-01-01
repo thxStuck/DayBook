@@ -88,16 +88,7 @@ changed after import.
 
 ## Performance
 
-Measured on a Mac with an Apple M5 Pro; the test set is 108 logs of a domain controller (906 MB,
-632,872 events):
-
-| Operation | Time |
-|---|---|
-| Import | about 13 s |
-| Typical queries | 1–380 ms |
-| All 2,748 Sigma rules | about 8 s |
-| Import of 10 copies of the set (6.4 million events) | 67 s, peak memory 2.2 GB |
-| Sigma rules on 6.4 million events | 24.5 s |
+Import time depends on data volume, disk speed and import options.
 
 ## Limitations
 

@@ -2,30 +2,27 @@ import DaybookStore
 import EvtxCore
 import Foundation
 
-/// A table row with its strings resolved.
 struct DisplayRow {
     let row: EventRow
     let summary: String
-    /// Human-readable description (EventDescriber), when the event is known.
+
     let description: String?
-    /// The user the event is about (Target/Subject/Sysmon User), for the "user" column.
+
     let actor: String?
-    /// First value per field key id.
+
     let values: [UInt32: String]
 
-    /// What the description column shows.
     var text: String { description ?? summary }
 }
 
-/// Page cache between the result set and the table: rows are fetched 256 at a time
-/// (one SQLite query + one string batch) and kept in a small LRU.
 @MainActor
 final class RowProvider {
     let store: CaseStore
     private(set) var result: ResultSet = .empty
     private(set) var ascending = true
-    /// False for a custom (field) order: ids are not sorted, so no binary search.
+
     private(set) var ordered = true
+    var literal: String?
     private var pages: [Int: [DisplayRow]] = [:]
     private var lru: [Int] = []
     private let pageSize = 256
@@ -43,13 +40,11 @@ final class RowProvider {
         lru.removeAll()
     }
 
-    /// Event id shown at table row `index`.
     func eventId(at index: Int) -> UInt32? {
         guard index >= 0, index < result.count else { return nil }
         return result.id(at: ascending ? index : result.count - 1 - index)
     }
 
-    /// Table row index of event `id`, if it is in the result.
     func index(of id: UInt32) -> Int? {
         if !ordered {
             guard let i = (0..<result.count).first(where: { result.id(at: $0) == id }) else { return nil }
@@ -79,7 +74,6 @@ final class RowProvider {
         return k < page.count ? page[k] : nil
     }
 
-    /// The user an event is about: Sysmon/LSM `User`, else Target, else Subject.
     static func actor(_ f: [String: String]) -> String? {
         func v(_ k: String) -> String? {
             guard let x = f[k]?.trimmingCharacters(in: .whitespaces), !x.isEmpty, x != "-" else { return nil }
@@ -108,24 +102,50 @@ final class RowProvider {
         let needList = Array(need)
         let strings = (try? store.strings(needList)) ?? []
         let dict = Dictionary(uniqueKeysWithValues: zip(needList, strings))
+        let literal = self.literal
         return rows.map { r in
             var values: [UInt32: String] = [:]
             var byName: [String: String] = [:]
             var summary = ""
+            var hit: String?
+            func match(_ name: String, _ value: String) {
+                guard hit == nil, let literal, !literal.isEmpty,
+                      let found = value.range(of: literal, options: .caseInsensitive) else { return }
+                let start = value.index(found.lowerBound, offsetBy: -30, limitedBy: value.startIndex) ?? value.startIndex
+                let end = value.index(found.upperBound, offsetBy: 80, limitedBy: value.endIndex) ?? value.endIndex
+                hit = name + " · " + (start == value.startIndex ? "" : "…")
+                    + value[start..<end].replacingOccurrences(of: "\n", with: " ⏎ ") + (end == value.endIndex ? "" : "…")
+            }
             for pair in r.pairs {
                 let v = dict[pair.value] ?? ""
                 let name = dict[pair.key] ?? ""
                 if values[pair.key] == nil { values[pair.key] = v }
                 if byName[name] == nil { byName[name] = v }
-                if summary.utf8.count < 320, !v.isEmpty, v != "-" {
+                if literal != nil { match(name, v) }
+                if summary.utf8.count < 320, !name.hasPrefix("Artifact"), !v.isEmpty, v != "-" {
                     let short = v.count > 90 ? String(v.prefix(90)) + "…" : v
                     summary += (summary.isEmpty ? "" : "  ·  ") + name + ": " + short.replacingOccurrences(of: "\n", with: " ⏎ ")
                 }
             }
-            // Linux events carry their text in `Message`: show it as is, the parsed fields follow in the details.
+            if literal != nil && hit == nil {
+                match("Provider", r.provider)
+                match("Channel", r.channel)
+                match("Computer", r.computer)
+                if let user = r.user { match("User", user) }
+                if store.sources.indices.contains(r.source) { match("Source",store.sources[r.source].name) }
+                match("EventID",String(r.eventId))
+            }
+            if hit == nil, let tool = byName["ArtifactTool"] {
+                let preferred = ["ApplicationPath","FileName","Filename","RelativePath","LocalPath","ExecutableName",
+                                 "ValueData","KeyName","KeyPath","Description","title","url","ArtifactTable"]
+                if let text = preferred.compactMap({ byName[$0] }).first(where: { !$0.isEmpty }) {
+                    hit = tool + " · " + text.prefix(300).replacingOccurrences(of: "\n", with: " ⏎ ")
+                }
+            }
+
             let description = linux ? byName["Message"].map { $0.replacingOccurrences(of: "\n", with: " ⏎ ") }
                 : EventDescriber.describe(provider: r.provider, channel: r.channel, eventId: r.eventId) { byName[$0] }
-            return DisplayRow(row: r, summary: EventDescriber.param(summary), description: description,
+            return DisplayRow(row: r, summary: EventDescriber.param(summary), description: hit ?? description,
                               actor: Self.actor(byName) ?? r.user, values: values)
         }
     }

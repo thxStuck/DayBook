@@ -660,6 +660,16 @@
     "JSON Lines": {
       "shouldTranslate": false
     },
+    "KDC: сертификаты без строгой привязки (39–41, 48, 49)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KDC: certificates without strong mapping (39–41, 48, 49)"
+          }
+        }
+      }
+    },
     "Kerberoasting (RC4 TGS, 4769)": {
       "shouldTranslate": false
     },
@@ -2046,6 +2056,16 @@
         }
       }
     },
+    "Все файлы .evtx пустые (0 байт). Так бывает, когда архив сбора распакован с ошибкой — например, ZIP с паролем (KAPE --zpw, шифрование AES) распакован программой без поддержки AES. Распакуйте архив заново (7-Zip, Keka) и выберите получившуюся папку.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All .evtx files are empty (0 bytes). This happens when the collection archive was extracted incorrectly — for example, a password-protected ZIP (KAPE --zpw, AES encryption) extracted by a tool without AES support. Extract the archive again (7-Zip, Keka) and choose the resulting folder."
+          }
+        }
+      }
+    },
     "Встроенная учётная запись": {
       "localizations": {
         "en": {
@@ -2062,6 +2082,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logon 4624 → logoff 4634/4647"
+          }
+        }
+      }
+    },
+    "Вход по сертификату (PKINIT, 4768)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificate logons (PKINIT, 4768)"
           }
         }
       }
@@ -2193,6 +2223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose custom rules folder…"
+          }
+        }
+      }
+    },
+    "Выданные сертификаты: кто запросил, на кого (4887)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issued certificates: requester and subject (4887)"
           }
         }
       }
@@ -2871,6 +2911,16 @@
         }
       }
     },
+    "Запросы с SAN, RequesterName, ApplicationPolicies": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests with SAN, RequesterName, ApplicationPolicies"
+          }
+        }
+      }
+    },
     "Запуск": {
       "localizations": {
         "en": {
@@ -3107,6 +3157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "System time change (4616)"
+          }
+        }
+      }
+    },
+    "Изменения CA: права, аудит, настройки, резервные копии": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CA changes: permissions, audit, settings, backups"
           }
         }
       }
@@ -4069,6 +4129,16 @@
         }
       }
     },
+    "Ни один из найденных файлов .evtx (%lld) не читается как журнал EVTX.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of the .evtx files found (%lld) can be read as an EVTX log."
+          }
+        }
+      }
+    },
     "Новые службы (7045 / 4697)": {
       "localizations": {
         "en": {
@@ -4175,6 +4245,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Merge identical records"
+          }
+        }
+      }
+    },
+    "Объекты PKI в Active Directory (5136, 5137, 5141)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PKI objects in Active Directory (5136, 5137, 5141)"
           }
         }
       }
@@ -4341,6 +4421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "4xx / 5xx responses"
+          }
+        }
+      }
+    },
+    "Отклонённые, ожидающие и повторно поданные запросы": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denied, pending and resubmitted requests"
           }
         }
       }
@@ -5406,6 +5496,26 @@
         }
       }
     },
+    "Пустых (0 байт): %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty (0 bytes): %lld."
+          }
+        }
+      }
+    },
+    "Пустых файлов .evtx (0 байт): %@ — они будут пропущены и перечислены в сведениях о кейсе.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty .evtx files (0 bytes): %@ — they will be skipped and listed in the case information."
+          }
+        }
+      }
+    },
     "Путь": {
       "localizations": {
         "en": {
@@ -5488,6 +5598,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registry of hosts, users and IPs"
+          }
+        }
+      }
+    },
+    "Реестр: флаги CA и сопоставление сертификатов": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registry: CA flags and certificate mapping"
           }
         }
       }
@@ -5702,6 +5822,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An import is running. Restart the app when it finishes."
+          }
+        }
+      }
+    },
+    "Сетевые NTLM-входы учётных записей компьютеров (ESC8, ESC11)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NTLM network logons of computer accounts (ESC8, ESC11)"
           }
         }
       }
@@ -5964,6 +6094,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Event log service stopped"
+          }
+        }
+      }
+    },
+    "Смена UPN и явных сопоставлений (ESC9, ESC10, ESC14)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPN and explicit mapping changes (ESC9, ESC10, ESC14)"
           }
         }
       }
@@ -6508,6 +6648,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "File system timeline (bodyfile)"
+          }
+        }
+      }
+    },
+    "Так бывает, когда архив сбора распакован с ошибкой — например, ZIP с паролем (KAPE --zpw, шифрование AES) распакован программой без поддержки AES. Распакуйте архив заново (7-Zip, Keka) и выберите получившуюся папку.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This happens when the collection archive was extracted incorrectly — for example, a password-protected ZIP (KAPE --zpw, AES encryption) extracted by a tool without AES support. Extract the archive again (7-Zip, Keka) and choose the resulting folder."
           }
         }
       }
@@ -7208,6 +7358,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading the collection folder…"
+          }
+        }
+      }
+    },
+    "Шаблоны: загрузка и изменения (4898–4900)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Templates: loads and changes (4898–4900)"
           }
         }
       }
@@ -8810,6 +8970,16 @@
     "• %@": {
       "shouldTranslate": false
     },
+    "… и ещё %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "… and %lld more"
+          }
+        }
+      }
+    },
     "…[обрезано: полная длина %lld символов]": {
       "localizations": {
         "en": {
@@ -8917,6 +9087,426 @@
           "stringUnit": {
             "state": "new",
             "value": "⚠ Репликация каталога (возможен DCSync): %1$@ [%2$@]"
+          }
+        }
+      }
+    },
+    "Доступ к текущему кейсу…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Current Case…"
+          }
+        }
+      }
+    },
+    "Отключить доступ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Sharing"
+          }
+        }
+      }
+    },
+    "Локальный доступ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local access"
+          }
+        }
+      }
+    },
+    "При включении любой процесс вашей учётной записи Mac сможет читать этот кейс. Облачный агент может передавать данные провайдеру. При смене кейса доступ отключится.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any process running as your Mac user can read the shared case. Cloud agents may send data to their provider. Switching cases stops sharing."
+          }
+        }
+      }
+    },
+    "Разрешения": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissions"
+          }
+        }
+      }
+    },
+    "Журнал действий": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        }
+      }
+    },
+    "Действий пока нет": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No activity yet"
+          }
+        }
+      }
+    },
+    "Управлять окном и выборкой": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control the window and selection"
+          }
+        }
+      }
+    },
+    "Изменять закладки и заметки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit bookmarks and notes"
+          }
+        }
+      }
+    },
+    "Читать исходные записи и файлы UAC": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read source records and UAC files"
+          }
+        }
+      }
+    },
+    "Экспортировать в «Загрузки / DayBook Exports»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export to Downloads / DayBook Exports"
+          }
+        }
+      }
+    },
+    "Перезапускать Sigma с заменой результатов": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Sigma and replace previous results"
+          }
+        }
+      }
+    },
+    "Скрывать текстовые поля в строках событий": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide text fields in event rows"
+          }
+        }
+      }
+    },
+    "Не скрывает значения в группировках, сводках и экспорте.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Values remain visible in groups, summaries and exports."
+          }
+        }
+      }
+    },
+    "Скопировать команду проверки подключения": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy connection check command"
+          }
+        }
+      }
+    },
+    "Запросов": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests"
+          }
+        }
+      }
+    },
+    "Артефакты Windows": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows artifacts"
+          }
+        }
+      }
+    },
+    "Установить парсеры": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install parsers"
+          }
+        }
+      }
+    },
+    "Все записи": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All records"
+          }
+        }
+      }
+    },
+    "В этом кейсе нет артефактов": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No artifacts in this case"
+          }
+        }
+      }
+    },
+    "Создайте кейс из распакованной папки Windows. Выберите импорт артефактов вместе с EVTX.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a case from an extracted Windows collection and include Windows artifacts during import."
+          }
+        }
+      }
+    },
+    "Фильтр источников по пути, типу или парсеру": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter sources by path, type or parser"
+          }
+        }
+      }
+    },
+    "При отсутствии даты события для сортировки используется время изменения файла. Проверьте ArtifactTimeBasis в деталях.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the event time is unknown, records are sorted by the file modification time. Check ArtifactTimeBasis in the details."
+          }
+        }
+      }
+    },
+    "Записей · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records · %@"
+          }
+        }
+      }
+    },
+    "Нет записей": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No records"
+          }
+        }
+      }
+    },
+    "Поиск по всему кейсу": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in entire case"
+          }
+        }
+      }
+    },
+    "Поиск по всему кейсу (⌘F)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in entire case (⌘F)"
+          }
+        }
+      }
+    },
+    "Поиск по всему кейсу, например chrome.exe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search the entire case, e.g. chrome.exe"
+          }
+        }
+      }
+    },
+    "Найти везде": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search all"
+          }
+        }
+      }
+    },
+    "Закрыть поиск": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close search"
+          }
+        }
+      }
+    },
+    "Основание времени": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time basis"
+          }
+        }
+      }
+    },
+    "Парсер": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parser"
+          }
+        }
+      }
+    },
+    "Артефакт": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artifact"
+          }
+        }
+      }
+    },
+    "Анализ EVTX, артефактов Windows и сборов Linux (UAC) на macOS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze EVTX, Windows artifacts and Linux UAC collections on macOS"
+          }
+        }
+      }
+    },
+    "Импорт источников": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import sources"
+          }
+        }
+      }
+    },
+    "Windows · EVTX и артефакты": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows · EVTX and artifacts"
+          }
+        }
+      }
+    },
+    "Импортировать артефакты Windows вместе с EVTX": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include Windows artifacts with EVTX"
+          }
+        }
+      }
+    },
+    "Артефактов Windows: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows artifacts: %@"
+          }
+        }
+      }
+    },
+    "Для выбранных параметров нет источников Windows.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Windows sources for the current settings."
+          }
+        }
+      }
+    },
+    "Разбор артефактов Windows": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parsing Windows artifacts"
+          }
+        }
+      }
+    },
+    "Выберите журналы, артефакты Windows или распакованный сбор UAC": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose logs, Windows artifacts or an extracted UAC collection"
+          }
+        }
+      }
+    },
+    "В выбранных источниках не найдено ни одного файла EVTX или поддерживаемого артефакта Windows": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No EVTX files or supported Windows artifacts found"
           }
         }
       }

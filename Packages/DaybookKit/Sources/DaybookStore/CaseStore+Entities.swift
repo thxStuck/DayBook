@@ -1,11 +1,11 @@
 import Foundation
 
 extension CaseSchema.SystemKey {
-    /// Filter keys that match every role of an entity (host / user / IP).
+
     public static let hostEntity = "@HostEntity"
     public static let userEntity = "@UserEntity"
     public static let ipEntity = "@IPEntity"
-    /// Bookmarks: value is a colour or "*" for any bookmark.
+
     public static let tag = "@Tag"
 
     static func entityKind(_ key: String) -> EntityKind? {
@@ -47,7 +47,6 @@ extension CaseStore {
         }
     }
 
-    /// Event ids of an entity (all roles, or only the given ones), time-ordered.
     public func entityEvents(_ id: Int, roles: Set<Int>? = nil) throws -> [UInt32] {
         guard hasEntities else { return [] }
         let lists: [[UInt32]] = try queryLock.withLock {
@@ -82,8 +81,6 @@ extension CaseStore {
         }
     }
 
-    /// Entities matching a user-typed value: host names in any spelling, IPs in any form,
-    /// users by `name`, `DOMAIN\name`, `name@domain` or SID.
     public func entityIds(_ kind: EntityKind, matching value: String) throws -> [Int] {
         guard hasEntities else { return [] }
         let v = value.trimmingCharacters(in: .whitespaces)
@@ -105,9 +102,9 @@ extension CaseStore {
                 }
                 if !out.isEmpty || kind != .user { return out }
             }
-            // Users by name: compare against the display name and every alias.
+
             let split = EntityNames.splitUser(v, domain: nil)
-            // Linux account names are case-sensitive, Windows ones are not.
+
             let exact = platform == .linux
             let wantName = exact ? split?.name ?? v : split?.name.lowercased() ?? v.lowercased()
             let wantDomain = split?.domain
@@ -125,7 +122,6 @@ extension CaseStore {
         }
     }
 
-    /// Events of the entities matching `value` (all roles).
     public func entityMatching(_ kind: EntityKind, _ value: String) throws -> [UInt32] {
         IdSet.union(try entityIds(kind, matching: value).map { try entityEvents($0) }, universe: eventCount)
     }

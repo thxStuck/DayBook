@@ -1,7 +1,7 @@
 import EvtxCore
 import Foundation
 
-public struct SourceInfo: Sendable, Identifiable, Hashable {
+public struct SourceInfo: Sendable, Identifiable, Hashable, Encodable {
     public let id: Int
     public let path: String
     public let name: String
@@ -15,7 +15,7 @@ public struct SourceInfo: Sendable, Identifiable, Hashable {
     public let duplicates: Int
     public let firstTs: Int64?
     public let lastTs: Int64?
-    // Chunk statistics (nil for cases created by older versions).
+
     public var emptyChunks: Int?
     public var beyondHeaderNew: Int?
     public var beyondHeaderStale: Int?
@@ -23,26 +23,24 @@ public struct SourceInfo: Sendable, Identifiable, Hashable {
     public var badDataCRC: Int?
     public var trailingBytes: Int?
     public var formatVersion: String?
-    // Any format (nil for cases created by older versions): `evtx`, `syslog`, `wtmp`, …
+
     public var format: String?
-    /// Log the file belongs to (rotations share it) and the host it was collected from (Linux).
+
     public var channel: String?
     public var host: String?
-    /// Lines or records recognised, and those not imported (empty lines, invalid records).
+
     public var parsed: Int?
     public var skipped: Int?
-    /// Why the file was not (fully) parsed, assumptions made (year, zone), compression.
+
     public var note: String?
 
     public var isEvtx: Bool { format == nil || format == "evtx" }
 }
 
-/// The kind of system a case was built from.
 public enum CasePlatform: String, Sendable {
     case windows, linux
 }
 
-/// One table row. Field values are dictionary ids resolved through `CaseStore.string(_:)`.
 public struct EventRow: Sendable {
     public let id: UInt32
     public let ts: Int64
@@ -61,7 +59,7 @@ public struct EventRow: Sendable {
     public let processId: UInt32?
     public let threadId: UInt32?
     public let flags: RecordFlags
-    /// (key id, value id) pairs in document order.
+
     public let pairs: [(key: UInt32, value: UInt32)]
 }
 
@@ -70,20 +68,18 @@ public struct EventField: Sendable, Hashable {
     public let value: String
 }
 
-/// Where an event's XML and raw bytes stand. The case holds the parsed fields; the record itself
-/// is re-read from its source file on demand, and that file can be slow, moved or changed.
 public enum SourceRecordState: Sendable, Equatable {
-    /// Not read from the source file yet.
+
     case pending
     case loaded
-    /// The source file is gone (moved or deleted after import).
+
     case missingFile
-    /// macOS refused access to the source file.
+
     case noAccess
     case unreadable(String)
-    /// Another record is at the stored position: the file changed after import.
+
     case recordMismatch
-    /// The case has no position of the record in its source file.
+
     case noLocation
 }
 
@@ -91,33 +87,30 @@ public struct EventDetail: Sendable {
     public let row: EventRow
     public let fields: [EventField]
     public internal(set) var xml: String?
-    /// The original line or decoded record of non-EVTX sources.
+
     public internal(set) var text: String?
     public internal(set) var raw: [UInt8]?
     public let duplicates: [(source: Int, chunk: Int, offset: Int)]
-    /// The source file the record is re-read from.
+
     public let sourcePath: String?
     public internal(set) var sourceState: SourceRecordState
     let location: (chunk: Int, offset: Int)?
 }
 
-/// A value of a field with its number of events.
-public struct FacetValue: Sendable, Hashable {
+public struct FacetValue: Sendable, Hashable, Encodable {
     public let valueId: UInt32
     public let value: String
     public let count: Int
 }
 
-/// Read side of a case. Two read-only connections (row/detail fetches and long queries)
-/// so a slow query never blocks scrolling. Each connection is guarded by its own lock.
 public final class CaseStore: @unchecked Sendable {
     public let url: URL
     public let eventCount: Int
     public let sources: [SourceInfo]
     public let fullTextReady: Bool
-    /// Import metadata: options, totals, failed files (key → value).
+
     public let meta: [String: String]
-    /// `windows` for cases without the key (created before Linux support).
+
     public let platform: CasePlatform
     private let tsFile: MappedFile
     let rowsDB: SQLiteDB
@@ -132,9 +125,9 @@ public final class CaseStore: @unchecked Sendable {
     private var nameByKey: [UInt32: String] = [:]
     let fileLock = NSLock()
     private var openFiles: [Int: EvtxFile] = [:]
-    /// Unpacked content of the last text sources read (Linux), keyed by source id.
+
     var textFiles: [(id: Int, data: Data)] = []
-    /// Stored detection rules, keyed by the run that produced them.
+
     let detectionCache = DetectionCache()
 
     public init(url: URL) throws {
@@ -200,14 +193,10 @@ public final class CaseStore: @unchecked Sendable {
         }
     }
 
-    // MARK: Time
-
-    /// TimeCreated (FILETIME) of event `id`.
     public func timestamp(_ id: UInt32) -> Int64 {
         tsFile.bytes.loadUnaligned(fromByteOffset: Int(id) * 8, as: Int64.self)
     }
 
-    /// First id with timestamp >= ft (ids are time-ordered).
     public func lowerBound(time ft: Int64) -> UInt32 {
         var lo = 0, hi = eventCount
         while lo < hi {
@@ -216,8 +205,6 @@ public final class CaseStore: @unchecked Sendable {
         }
         return UInt32(lo)
     }
-
-    // MARK: Strings
 
     public func string(_ id: UInt32) -> String { (try? strings([id]).first) ?? "" }
 
@@ -248,18 +235,14 @@ public final class CaseStore: @unchecked Sendable {
         return out.map { $0 ?? "" }
     }
 
-    // MARK: Field catalog
-
     public var fieldNames: [String] { nameByKey.values.sorted() }
 
     public func keyId(_ name: String) -> UInt32? { keyByName[name.lowercased()] }
 
-    /// Field id only when the name matches a real field exactly (case-sensitive).
     public func exactKeyId(_ name: String) -> UInt32? { keyByExactName[name] }
 
     public func keyName(_ id: UInt32) -> String { nameByKey[id] ?? string(id) }
 
-    /// Dictionary ids of `text`, compared case-insensitively unless `exact`.
     public func valueIds(_ text: String, exact: Bool = false) throws -> [UInt32] {
         try queryLock.withLock {
             let st = try queryDB.prepare("SELECT id, s FROM str WHERE hl = ?")
@@ -273,7 +256,6 @@ public final class CaseStore: @unchecked Sendable {
         }
     }
 
-    /// Posting list of `key = value`.
     public func posting(key: UInt32, value: UInt32) throws -> [UInt32] {
         try queryLock.withLock {
             let st = try queryDB.prepare("SELECT n, ids FROM post WHERE k = ? AND v = ?")
@@ -284,8 +266,6 @@ public final class CaseStore: @unchecked Sendable {
         }
     }
 
-    /// All values of a field with counts (most frequent first). With `within`, counts are
-    /// restricted to that (sorted) id set.
     public func facet(_ key: String, within: [UInt32]? = nil, limit: Int = 200) throws -> [FacetValue] {
         guard let k = keyId(key) else { return [] }
         var items: [(UInt32, Int)] = []
@@ -311,8 +291,6 @@ public final class CaseStore: @unchecked Sendable {
     }
 
     public func interruptQuery() { queryDB.interrupt() }
-
-    // MARK: Rows and details
 
     public func rows(_ ids: [UInt32]) throws -> [EventRow] {
         guard !ids.isEmpty else { return [] }
@@ -342,7 +320,7 @@ public final class CaseStore: @unchecked Sendable {
                 rows[r.id] = r
             }
         }
-        // Resolve the System strings in one batch.
+
         var need = Set<UInt32>()
         for r in rows.values {
             need.insert(r.prov); need.insert(r.chan); need.insert(r.comp)
@@ -365,14 +343,10 @@ public final class CaseStore: @unchecked Sendable {
         }
     }
 
-    /// Fields and XML from the case, then the record from its source file (CLI and tests).
     public func detail(_ id: UInt32) throws -> EventDetail? {
         try caseDetail(id).map(readSourceRecord)
     }
 
-    /// Everything the case database holds about an event. It never touches the source file, so
-    /// it is fast even when that file is slow or gone; XML and raw bytes follow from
-    /// `readSourceRecord`.
     public func caseDetail(_ id: UInt32) throws -> EventDetail? {
         guard let row = try rows([id]).first else { return nil }
         let keys = row.pairs.map(\.key), values = row.pairs.map(\.value)
@@ -402,10 +376,14 @@ public final class CaseStore: @unchecked Sendable {
                            location: location)
     }
 
-    /// Re-reads the record from its source file for XML and raw bytes. It can block for a long
-    /// time on a slow or unreachable file: call it off the main thread.
     public func readSourceRecord(_ detail: EventDetail) -> EventDetail {
         guard detail.sourceState == .pending, let location = detail.location else { return detail }
+        if sources.indices.contains(detail.row.source), sources[detail.row.source].format == "windows-artifact" {
+            var d = detail
+            d.text = detail.fields.map { $0.key + " = " + $0.value }.joined(separator: "\n")
+            d.sourceState = .loaded
+            return d
+        }
         if detail.row.source < sources.count, !sources[detail.row.source].isEvtx { return readTextRecord(detail, at: location.offset) }
         var d = detail
         let file: EvtxFile
@@ -444,9 +422,6 @@ public final class CaseStore: @unchecked Sendable {
         return .unreadable(error.description)
     }
 
-    /// Source files are re-opened lazily (read-only) to render XML and hex on demand. The file is
-    /// opened outside `rowsLock`: a slow open (network share, sleeping disk, a macOS privacy
-    /// prompt) must not stall the table, which reads its rows under that lock.
     private func sourceFile(_ id: Int) throws -> EvtxFile {
         guard id >= 0, id < sources.count else { throw EvtxError.io(path: "source #\(id)", errno: ENOENT) }
         if let f = fileLock.withLock({ openFiles[id] }) { return f }

@@ -4,6 +4,9 @@ import SwiftUI
 
 struct CaseView: View {
     let model: CaseModel
+    @State private var searchText = ""
+    @State private var showSearch = false
+    @FocusState private var searchFocused: Bool
     @State private var showInfo = false
     @AppStorage("showHistogram") private var showHistogram = true
     @AppStorage("groupsWidth") private var groupsWidth = 320.0
@@ -14,9 +17,7 @@ struct CaseView: View {
             SidebarView(model: model)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 270, max: 420)
         } detail: {
-            // Own details panel instead of `.inspector`: the inspector opened and closed with the
-            // section, which collapsed its NSSplitView item and moved toolbar items between toolbar
-            // sections, and AppKit went into a constraint-update loop (NSGenericException, crash).
+
             GeometryReader { geo in
                 let range = 260.0...max(260.0, min(900.0, Double(geo.size.width) - 360))
                 HStack(spacing: 0) {
@@ -33,7 +34,19 @@ struct CaseView: View {
         }
         .navigationTitle(model.title)
         .navigationSubtitle(Text("\(model.store.eventCount.formatted()) событий · \(model.store.sources.count) файлов"))
+        .sheet(isPresented: Binding(get: { model.agent.presented }, set: { model.agent.presented = $0 })) {
+            AgentView(model: model, agent: model.agent)
+        }
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showSearch = true
+                    searchFocused = true
+                } label: { Label("Поиск по всему кейсу", systemImage: "magnifyingglass") }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .help("Поиск по всему кейсу (⌘F)")
+            }
+            ToolbarItem(placement: .primaryAction) { AgentButton(agent: model.agent) }
             ToolbarItem(placement: .primaryAction) {
                 Button { showInfo = true } label: { Label("Сведения о кейсе", systemImage: "info.circle") }
                     .help("Статистика импорта по каждому файлу: чанки, CRC, восстановленные записи, копии, SHA-256")
@@ -80,11 +93,30 @@ struct CaseView: View {
         }
     }
 
-    /// Modes that show event details in the right-hand details panel.
     static func hasDetailsPanel(_ mode: MainMode) -> Bool { [.events, .timeline, .sessions, .processes].contains(mode) }
+
+    private func findAll() {
+        guard !searchText.isEmpty else { return }
+        model.showQuery(DQLExpr.text(searchText).dql)
+    }
 
     private var mainContent: some View {
         VStack(spacing: 0) {
+            if showSearch {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Поиск по всему кейсу, например chrome.exe", text: $searchText)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($searchFocused)
+                        .onAppear { searchFocused = true }
+                        .onSubmit { findAll() }
+                        .onExitCommand { showSearch = false }
+                    Button("Найти везде") { findAll() }.disabled(searchText.isEmpty)
+                    Button { showSearch = false } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).help("Закрыть поиск")
+                }.padding(10)
+                Divider()
+            }
             if let kind = model.mode.kind {
                 EntitiesView(model: model, kind: kind)
                     .id(kind)
@@ -96,6 +128,8 @@ struct CaseView: View {
                 DetectionsView(model: model)
             } else if model.mode == .logs {
                 LogsView(model: model)
+            } else if model.mode == .artifacts {
+                ArtifactView(model: model)
             } else if model.mode == .system {
                 SystemView(model: model)
             } else {
@@ -108,8 +142,7 @@ struct CaseView: View {
                 }
                 Divider()
                 if model.isGrouped {
-                    // Plain SwiftUI split: NSSplitView-based HSplitView went into a
-                    // constraint-update loop together with the flexible table.
+
                     GeometryReader { geo in
                         let w = min(max(groupsWidth, 180), max(180, geo.size.width - 280))
                         HStack(spacing: 0) {
@@ -134,8 +167,6 @@ struct CaseView: View {
     }
 }
 
-/// Gives an AppKit table exactly the space it is offered, so its own size (the sum of the
-/// column widths) never pushes the rest of the window off-screen.
 struct FlexibleTable<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
@@ -146,11 +177,10 @@ struct FlexibleTable<Content: View>: View {
     }
 }
 
-/// Draggable vertical divider for `HStack`-based splits.
 struct SplitHandle: View {
     @Binding var width: Double
     let range: ClosedRange<Double>
-    /// The resized panel is to the right of the handle: dragging left makes it wider.
+
     var trailingPanel = false
     @State private var start: Double?
 
@@ -165,7 +195,7 @@ struct SplitHandle: View {
             }
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                 .onChanged { v in
-                    // Start from the width actually shown: the stored one may exceed the current range.
+
                     if start == nil { start = min(max(width, range.lowerBound), range.upperBound) }
                     let delta = trailingPanel ? -v.translation.width : v.translation.width
                     width = min(max((start ?? width) + delta, range.lowerBound), range.upperBound)
@@ -174,7 +204,6 @@ struct SplitHandle: View {
     }
 }
 
-/// Draggable horizontal divider; dragging up makes the lower pane taller.
 struct RowSplitHandle: View {
     @Binding var height: Double
     let range: ClosedRange<Double>
@@ -200,7 +229,7 @@ struct RowSplitHandle: View {
 
 struct FilterBar: View {
     let model: CaseModel
-    /// The log viewer resets with its own button, which also clears its level chips and DQL field.
+
     var showsReset = true
 
     var body: some View {
@@ -310,8 +339,12 @@ struct TimeZoneMenu: View {
                 }
             }
             Menu("Часовой пояс (с переходом на летнее время)") {
-                ForEach(TimeZoneChoice.namedZones, id: \.self) { id in
-                    Button(id) { model.timeZone = .named(id) }
+                ForEach(TimeZoneChoice.namedZones.keys.sorted(), id: \.self) { region in
+                    Menu(region) {
+                        ForEach(TimeZoneChoice.namedZones[region] ?? [], id: \.self) { id in
+                            Button(id) { model.timeZone = .named(id) }
+                        }
+                    }
                 }
             }
             Button("Локальное время Mac") { model.timeZone = .local }

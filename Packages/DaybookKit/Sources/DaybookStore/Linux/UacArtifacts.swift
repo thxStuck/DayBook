@@ -1,10 +1,8 @@
 import Foundation
 
-/// A file of a UAC collection shown on the "System" screen: command output (live_response), the
-/// collector's own lists, or a collected configuration file relevant to persistence.
 public struct UacArtifact: Sendable, Hashable, Identifiable {
     public let group: String
-    /// Name shown in the list (command output: the command; collected file: its original path).
+
     public let name: String
     public let url: URL
     public let size: Int
@@ -12,7 +10,7 @@ public struct UacArtifact: Sendable, Hashable, Identifiable {
 }
 
 extension UacCollection {
-    /// Groups in display order (folder of the collection → title).
+
     static let artifactGroups: [(folder: String, title: String)] = [
         ("live_response/system", String(localized: "Система")),
         ("live_response/process", String(localized: "Процессы")),
@@ -30,7 +28,6 @@ extension UacCollection {
         ("osquery", "osquery"),
     ]
 
-    /// Collected files that keep a system's configuration and its autostart (persistence).
     static let persistencePaths = [
         "etc/os-release", "etc/hostname", "etc/hosts", "etc/resolv.conf", "etc/passwd", "etc/group", "etc/sudoers",
         "etc/sudoers.d", "etc/crontab", "etc/cron.d", "etc/cron.hourly", "etc/cron.daily", "etc/cron.weekly", "etc/cron.monthly",
@@ -40,7 +37,6 @@ extension UacCollection {
         "etc/pam.d", "etc/security/limits.conf", "etc/audit/rules.d", "etc/audit/audit.rules",
     ]
 
-    /// Every artifact of the collection, grouped, without following symbolic links.
     public func artifacts(maxPerGroup: Int = 5000) -> [UacArtifact] {
         var out: [UacArtifact] = []
         func regular(_ u: URL) -> Int? {
@@ -57,7 +53,7 @@ extension UacCollection {
                 let rel = String(u.standardizedFileURL.path.dropFirst(base.standardizedFileURL.path.count + 1))
                 found.append(UacArtifact(group: group, name: prefix + rel, url: u, size: size))
             }
-            // Top-level files first, then subfolders; by name.
+
             out += found.sorted {
                 let a = $0.name.filter { $0 == "/" }.count, b = $1.name.filter { $0 == "/" }.count
                 return a != b ? a < b : $0.name.localizedStandardCompare($1.name) == .orderedAscending
@@ -76,7 +72,7 @@ extension UacCollection {
                 walk(u, group: title, base: rootFolder, prefix: "/")
             }
         }
-        // Users' own autostart and keys.
+
         for home in (try? FileManager.default.contentsOfDirectory(at: rootFolder.appendingPathComponent("home"), includingPropertiesForKeys: nil)) ?? [] {
             for rel in [".ssh/authorized_keys", ".bashrc", ".profile", ".bash_profile", ".config/autostart"] {
                 let u = home.appendingPathComponent(rel)
@@ -91,7 +87,6 @@ extension UacCollection {
         return out.filter { seen.insert($0.url.path).inserted }
     }
 
-    /// Text of an artifact, at most `limit` bytes (and whether it was cut).
     public static func text(of a: UacArtifact, limit: Int = 4 << 20) -> (text: String, truncated: Bool)? {
         guard let h = try? FileHandle(forReadingFrom: a.url) else { return nil }
         defer { try? h.close() }
@@ -102,7 +97,7 @@ extension UacCollection {
 }
 
 extension CaseStore {
-    /// The UAC collections a Linux case was built from (paths as they were at import).
+
     public var uacCollections: [UacInfo] {
         (try? JSONDecoder().decode([UacInfo].self, from: Data((meta["uac.collections"] ?? "[]").utf8))) ?? []
     }

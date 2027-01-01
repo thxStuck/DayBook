@@ -1,7 +1,5 @@
 import Foundation
 
-/// Event ids are positions in time order (0-based), so every sorted id list is also a
-/// time-ordered list. Posting lists are stored delta + LEB128-varint encoded.
 public enum Varint {
     public static func encodeDeltas(_ ids: [UInt32]) -> [UInt8] {
         var out = [UInt8]()
@@ -41,7 +39,6 @@ public enum Varint {
         return out
     }
 
-    /// Unsigned varint helpers for compact (key, value) pair blobs.
     static func append(_ v: UInt32, to out: inout [UInt8]) {
         var x = v
         while x >= 0x80 {
@@ -66,7 +63,6 @@ public enum Varint {
     }
 }
 
-/// Set algebra over sorted, duplicate-free `[UInt32]`.
 public enum IdSet {
     public static func intersect(_ a: [UInt32], _ b: [UInt32]) -> [UInt32] {
         if a.isEmpty || b.isEmpty { return [] }
@@ -74,7 +70,7 @@ public enum IdSet {
         var out = [UInt32]()
         out.reserveCapacity(small.count)
         if large.count / small.count >= 16 {
-            // Galloping: binary-search each element of the small list in the remaining large list.
+
             var lo = 0
             for x in small {
                 var step = 1
@@ -113,7 +109,6 @@ public enum IdSet {
         return out
     }
 
-    /// Union of many lists. Uses a bitmap over the id universe when the input is large.
     public static func union(_ lists: [[UInt32]], universe: Int) -> [UInt32] {
         let nonEmpty = lists.filter { !$0.isEmpty }
         if nonEmpty.isEmpty { return [] }
@@ -141,7 +136,6 @@ public enum IdSet {
         return out
     }
 
-    /// 0..<universe minus `a`.
     public static func complement(_ a: [UInt32], universe: Int) -> [UInt32] {
         var out = [UInt32]()
         out.reserveCapacity(max(0, universe - a.count))
@@ -153,7 +147,6 @@ public enum IdSet {
         return out
     }
 
-    /// Ids within [lo, hi) — ids are time-ordered, so a time range is an id range.
     public static func range(_ a: [UInt32], _ lo: UInt32, _ hi: UInt32) -> ArraySlice<UInt32> {
         let l = lowerBound(a, lo), h = lowerBound(a, hi)
         return a[l..<max(l, h)]

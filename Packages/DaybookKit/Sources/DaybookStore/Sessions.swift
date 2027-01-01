@@ -1,6 +1,5 @@
 import Foundation
 
-/// An event with selected fields resolved to strings (for session / process analysis).
 public struct FieldEvent: Sendable {
     public let id: UInt32
     public let ts: Int64
@@ -15,7 +14,7 @@ public struct FieldEvent: Sendable {
 }
 
 extension CaseStore {
-    /// Loads events with the given field names resolved (first value per field).
+
     public func fieldEvents(_ ids: [UInt32], names: Set<String>) throws -> [FieldEvent] {
         let wanted = Set(names.compactMap { exactKeyId($0) })
         var out: [FieldEvent] = []
@@ -38,15 +37,12 @@ extension CaseStore {
         return out
     }
 
-    /// Ids of events with `key = value` for each value (union), intersected with `channel` when given.
     func events(_ key: String, in values: [String], channel: String? = nil) throws -> [UInt32] {
         var ids = IdSet.union(try values.map { try matching(key: key, value: $0) }, universe: eventCount)
         if let channel { ids = IdSet.intersect(ids, try matching(key: CaseSchema.SystemKey.channel, value: channel)) }
         return ids
     }
 
-    /// Boot times per host (Kernel-General 12, EventLog 6005, Security 4608), used to split
-    /// logon ids and process ids, which are only unique within one boot.
     func bootTimes() throws -> [String: [Int64]] {
         let ids = IdSet.union([
             IdSet.intersect(try matching(key: CaseSchema.SystemKey.eventId, value: "12"),
@@ -61,7 +57,7 @@ extension CaseStore {
             guard let h = EntityNames.hostKey(r.computer) else { continue }
             out[h, default: []].append(r.ts)
         }
-        // Events of one boot (12, 6005, 4608) arrive within seconds: collapse them.
+
         for (h, list) in out {
             var merged: [Int64] = []
             for t in list.sorted() where merged.last.map({ t - $0 > 300 * 10_000_000 }) ?? true { merged.append(t) }
@@ -71,7 +67,6 @@ extension CaseStore {
     }
 }
 
-/// Boot segment of a time on a host: number of boots at or before it.
 func bootSegment(_ boots: [Int64]?, _ ts: Int64) -> Int {
     guard let boots else { return 0 }
     var lo = 0, hi = boots.count
@@ -82,7 +77,7 @@ func bootSegment(_ boots: [Int64]?, _ ts: Int64) -> Int {
     return lo
 }
 
-public struct LogonSession: Sendable, Identifiable, Hashable {
+public struct LogonSession: Sendable, Identifiable, Hashable, Encodable {
     public let id: Int
     public let host: String
     public let logonId: String
@@ -110,8 +105,6 @@ public struct SessionAnalysis: Sendable {
     public let hostsWithoutBootInfo: [String]
 }
 
-/// Reconstructs logon sessions: 4624 start → 4634/4647 end with the same TargetLogonId
-/// on the same host within the same boot; 4672 (SubjectLogonId) marks privileged ones.
 public enum SessionBuilder {
     public static func build(_ store: CaseStore) throws -> SessionAnalysis {
         let channel = "Security"
@@ -159,9 +152,7 @@ public enum SessionBuilder {
     }
 }
 
-/// One RDP session chain from TerminalServices-LocalSessionManager (21 logon, 22 shell,
-/// 24 disconnect, 25 reconnect, 23 logoff) per host and session id.
-public struct RDPSession: Sendable, Identifiable, Hashable {
+public struct RDPSession: Sendable, Identifiable, Hashable, Encodable {
     public let id: Int
     public let host: String
     public let sessionId: String

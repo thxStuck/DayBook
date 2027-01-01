@@ -1,8 +1,6 @@
 import DaybookStore
 import Foundation
 
-/// Compiles a rule set for a case, evaluates every rule and stores the results (including
-/// rules that could not be evaluated, with the reason).
 public enum SigmaRunner {
     public struct Summary: Sendable {
         public let total: Int
@@ -15,7 +13,6 @@ public enum SigmaRunner {
         public let elapsedMs: Double
     }
 
-    /// - Parameter progress: (rules done, rules total).
     @discardableResult
     public static func run(store: CaseStore, rules set: SigmaRuleSet,
                            progress: @Sendable (Int, Int) -> Void = { _, _ in },
@@ -23,15 +20,14 @@ public enum SigmaRunner {
         let t0 = Date()
         let catalog = SigmaFieldCatalog(has: { store.exactKeyId($0) != nil }, aliases: set.aliases, platform: store.platform)
         let engine = DQLEngine(store: store, parseTime: { _ in nil })
-        // Rules of the other system are not evaluated (counted in the run's metadata); rules
-        // without a product (own rules) are compiled and report their own reason.
+
         var set = set
         let allRules = set.rules
         set.rules = allRules.filter { $0.platform == nil || $0.platform == store.platform }
-        // Rules that failed to load are listed for their own system only (by folder / source).
+
         let failures = set.failures
         set.failures = failures.filter { f in
-            let windows = f.source == "Hayabusa" || f.path.hasPrefix("rules/windows/")
+            let windows = f.source == "Hayabusa" || f.path.hasPrefix("rules/windows/") || f.path.hasPrefix("daybook/windows/")
             let linux = f.path.hasPrefix("rules/linux/")
             return store.platform == .linux ? !windows : !linux
         }
@@ -50,8 +46,6 @@ public enum SigmaRunner {
         var hitUnion = Bitmap(count: store.eventCount)
         var hitEvents = 0
 
-        // Compile everything first, then evaluate all substring / wildcard predicates in one
-        // pass per field (Aho–Corasick) before the rules themselves are evaluated.
         let tCompile = Date()
         let compiled = set.rules.map { SigmaCompiler.compile($0, catalog: catalog) }
         let compileMs = Date().timeIntervalSince(tCompile) * 1000

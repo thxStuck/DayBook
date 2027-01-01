@@ -1,15 +1,11 @@
 import EvtxCore
 import Foundation
 
-/// The file system timeline UAC writes (`bodyfile/bodyfile.txt`, Sleuth Kit body format:
-/// `MD5|name|inode|mode|UID|GID|size|atime|mtime|ctime|crtime`, Unix seconds). As in `mactime`,
-/// the times of a file that coincide become one event with a `MACB` mark (`m.c.`); a time of 0 is
-/// "unknown" and makes no event.
 enum Bodyfile {
     struct Line {
         var md5: Substring, name: String, inode: Substring, mode: Substring
         var uid: Substring, gid: Substring, size: Substring
-        /// m, a, c, b
+
         var times: [Int64]
     }
 
@@ -17,12 +13,11 @@ enum Bodyfile {
         let p = text.split(separator: "|", omittingEmptySubsequences: false)
         guard p.count >= 11 else { return nil }
         let n = p.count
-        let times = [p[n - 3], p[n - 4], p[n - 2], p[n - 1]].map { Int64($0) ?? 0 }   // m a c b
+        let times = [p[n - 3], p[n - 4], p[n - 2], p[n - 1]].map { Int64($0) ?? 0 }
         return Line(md5: p[0], name: p[1..<(n - 9)].joined(separator: "|"), inode: p[n - 9], mode: p[n - 8],
                     uid: p[n - 7], gid: p[n - 6], size: p[n - 5], times: times)
     }
 
-    /// Distinct times of a line with their MACB mark and the index of their first letter.
     static func events(_ l: Line) -> [(seconds: Int64, macb: String, index: Int)] {
         var out: [(Int64, String, Int)] = []
         let letters: [Character] = ["m", "a", "c", "b"]
@@ -33,7 +28,6 @@ enum Bodyfile {
         return out
     }
 
-    /// Pass 1: keys (one per distinct time of each line), jobs of whole lines.
     static func plan(_ p: LinuxSourcePlan, data: Data, src: Int) -> (jobs: [LinuxJob], keys: [[RecordKey]], skipped: Int) {
         var jobs: [LinuxJob] = [], keys: [[RecordKey]] = [], current: [RecordKey] = []
         var job = LinuxJob(source: src, bytes: 0..<data.count, firstLine: 1, formatName: "bodyfile")
@@ -60,7 +54,6 @@ enum Bodyfile {
         return (jobs, keys, skipped)
     }
 
-    /// Pass 2: the records of a job, in the order of pass 1.
     static func records(_ p: LinuxSourcePlan, data: Data, job: LinuxJob, users: [Int: String]) -> [CaseRecord] {
         var out: [CaseRecord] = []
         LogLines.forEach(data, in: job.bytes, firstNumber: job.firstLine) { line in

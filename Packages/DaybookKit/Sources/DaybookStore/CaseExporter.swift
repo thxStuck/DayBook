@@ -2,20 +2,17 @@ import EvtxCore
 import Foundation
 
 public enum ExportFormat: String, Sendable, CaseIterable {
-    case csv          // RFC 4180, comma, UTF-8
-    case csvExcel     // semicolon + UTF-8 BOM (opens directly in Excel with a Russian locale);
-                      // cells starting with = + - @ tab CR get a leading ' (no formula execution)
-    case jsonl        // one JSON object per event
-    case xlsx         // Excel workbook: events sheet (text cells are never formulas) + export info sheet
+    case csv
+    case csvExcel
+
+    case jsonl
+    case xlsx
 }
 
-/// Streams events (in display order) to CSV or JSON Lines. Every row carries the time in
-/// the chosen zone and in UTC, plus the source file, record id and the file's SHA-256 so
-/// exported evidence can be traced back.
 public struct CaseExporter: Sendable {
     public let store: CaseStore
     public let format: ExportFormat
-    /// Extra field columns (field names), exported after the System columns.
+
     public let fields: [String]
     public let zoneLabel: String
     public let formatLocal: @Sendable (Int64) -> String
@@ -29,7 +26,6 @@ public struct CaseExporter: Sendable {
         self.formatLocal = formatLocal
     }
 
-    /// - Parameter info: key/value lines for the XLSX "export info" sheet (query, filters, …).
     public func export(_ events: ResultSet, to url: URL, info: [(String, String)] = [],
                        progress: @Sendable (Double) -> Void = { _ in },
                        cancelled: @Sendable () -> Bool = { false }) throws -> Int {
@@ -102,13 +98,10 @@ public struct CaseExporter: Sendable {
         return written
     }
 
-    static func flagNames(_ f: RecordFlags) -> [String] {
+    public static func flagNames(_ f: RecordFlags) -> [String] {
         RecordFlags.names.filter { f.contains($0.0) }.map(\.1)
     }
 
-    /// Log values are attacker-controlled: a command line such as `=cmd|' /C calc'!A0` must not
-    /// become an Excel formula. A leading apostrophe makes Excel treat the cell as text (and is
-    /// not displayed); the plain CSV format keeps values byte-for-byte.
     public static func excelSafe(_ s: String) -> String {
         guard let c = s.unicodeScalars.first, ["=", "+", "-", "@", "\t", "\r"].contains(c) else { return s }
         return "'" + s

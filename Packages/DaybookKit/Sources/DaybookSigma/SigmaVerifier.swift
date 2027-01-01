@@ -1,18 +1,12 @@
 import DaybookStore
 import Foundation
 
-/// Differential check of the detection engine: evaluates the original Sigma rule directly on
-/// each candidate event (byte-wise comparisons of lowercased values, regex-based wildcards, its
-/// own condition evaluation) and compares the result with the stored engine hits. Shares only
-/// the logsource / field mapping tables and the value transforms (windash, base64) with the
-/// compiler; matching itself is implemented independently of the engine (no dictionary,
-/// postings, Aho–Corasick or globs).
 public enum SigmaVerifier {
     public struct Mismatch: Sendable {
         public let rule: SigmaRule
-        /// Engine hits the direct evaluation rejects.
+
         public let extra: [UInt32]
-        /// Events the direct evaluation matches but the engine did not.
+
         public let missing: [UInt32]
     }
 
@@ -21,11 +15,10 @@ public enum SigmaVerifier {
         public var eventsChecked = 0
         public var skipped: [(String, String)] = []
         public var mismatches: [Mismatch] = []
-        /// Rules whose direct evaluation hit the regex time limit (comparison not conclusive).
+
         public var inconclusive: [String] = []
     }
 
-    /// One field value: original text and its lowercased UTF-8 bytes.
     struct Value {
         let text: String
         let lower: [UInt8]
@@ -35,7 +28,6 @@ public enum SigmaVerifier {
         }
     }
 
-    /// Event fields by stored key name (all values of repeated fields).
     typealias Fields = [String: [Value]]
 
     public static func run(store: CaseStore, rules set: SigmaRuleSet, maxCandidates: Int = 400_000,
@@ -45,14 +37,11 @@ public enum SigmaVerifier {
         let stored = Dictionary(try store.detectionRules().map { ("\($0.source)|\($0.path)", $0) }, uniquingKeysWith: { a, _ in a })
         var report = Report()
 
-        // Group rules by their candidate set (logsource base plus the rule's own equality
-        // conditions on system fields), so each set of events is decoded once.
         var groups: [String: (ids: [UInt32], rules: [(SigmaRule, [UInt32])])] = [:]
         for rule in set.rules {
             let c = SigmaCompiler.compile(rule, catalog: catalog)
             guard let expr = c.expr, let d = stored["\(rule.source)|\(rule.path)"], d.evaluated else { continue }
-            // A rule that is constantly false here (its fields never occur) is still checked
-            // directly on the events of its logsource: the direct evaluation must find nothing.
+
             let target: DQLExpr = expr == .constant(false)
                 ? .or((try? SigmaCompiler.variants(rule.logsource, catalog))?.map(\.base) ?? [])
                 : expr
@@ -97,7 +86,6 @@ public enum SigmaVerifier {
         return report
     }
 
-    /// Conjuncts on system keys that every matching event satisfies (OR over variants).
     static func narrowing(_ e: DQLExpr) -> DQLExpr? {
         func isSystem(_ f: String) -> Bool { [CaseSchema.SystemKey.channel, CaseSchema.SystemKey.eventId, CaseSchema.SystemKey.provider].contains(f) }
         switch e {
@@ -149,8 +137,6 @@ public enum SigmaVerifier {
         return out
     }
 
-    /// Hits per rule (nil when a regular expression hit the time limit). Parallel over events
-    /// in slices, so groups with few rules and many events still use every core.
     static func parallelEvaluate(_ rules: [SigmaRule], events: [(UInt32, Fields)], aliases: [String: String],
                                  catalog: SigmaFieldCatalog) -> [[UInt32]?] {
         final class Box: @unchecked Sendable {
@@ -178,11 +164,8 @@ public enum SigmaVerifier {
         return (0..<rules.count).map { box.timeout[$0] ? nil : box.v[$0].flatMap { $0 } }
     }
 
-    // MARK: Direct evaluation
-
     struct Unsupported: Error {}
 
-    /// Compiled regular expressions and expanded values, shared by the worker threads.
     final class Memo: @unchecked Sendable {
         private var regexes: [String: NSRegularExpression?] = [:]
         private var expansions: [String: [[SigmaCompiler.Piece]]] = [:]
@@ -209,8 +192,6 @@ public enum SigmaVerifier {
 
     struct RegexTimeout: Error {}
 
-    /// Regular-expression results per (pattern, value), with the same per-value time limit as
-    /// the engine; a value that hits it makes the rule's comparison inconclusive.
     final class RegexResults: @unchecked Sendable {
         struct Key: Hashable { let pattern: String; let options: UInt; let text: Int; let length: Int }
         private var results: [Key: Bool] = [:]
@@ -218,11 +199,11 @@ public enum SigmaVerifier {
         private let lock = NSLock()
 
         func match(_ re: NSRegularExpression, _ text: String) throws -> Bool {
-            // Values can be megabytes (script blocks): key by hash and length, not the text.
+
             let key = Key(pattern: re.pattern, options: re.options.rawValue, text: text.hashValue, length: text.utf8.count)
             if let r = lock.withLock({ results[key] }) { return r }
             if lock.withLock({ timedOut.contains(key) }) { throw RegexTimeout() }
-            // Same CPU-time limit as the engine (thread CPU time, checked every 20 ms).
+
             let budget = UInt64(DQLEngine.regexBudgetSeconds * 1e9)
             let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             var nextCheck = DispatchTime.now().uptimeNanoseconds + 20_000_000
@@ -310,7 +291,7 @@ public enum SigmaVerifier {
                 let selected: [String] = target.lowercased() == "them"
                     ? names.filter { !$0.hasPrefix("_") }
                     : names.filter { n in
-                        // fnmatch-style: only * is special in identifier patterns.
+
                         let parts = target.split(separator: "*", omittingEmptySubsequences: false).map(String.init)
                         guard parts.count > 1 else { return n == target }
                         var rest = Substring(n)
@@ -401,7 +382,6 @@ public enum SigmaVerifier {
         return all ? results.allSatisfy { $0 } : results.contains(true)
     }
 
-    /// Substring search on bytes (memmem).
     static func find(_ hay: [UInt8], _ needle: [UInt8]) -> Bool {
         if needle.isEmpty { return true }
         if needle.count > hay.count { return false }
@@ -431,7 +411,7 @@ public enum SigmaVerifier {
         default: break
         }
         if !cased, let only = SigmaCompiler.plain(p) {
-            // Plain values: byte comparison of lowercased text.
+
             let b = Array(only.lowercased().utf8), a = value.lower
             switch mode {
             case "contains": return find(a, b)
@@ -440,7 +420,7 @@ public enum SigmaVerifier {
             default: return a == b
             }
         }
-        // Wildcards and |cased: a regular expression built here (independent of the engine's globs).
+
         var pattern = "^" + (mode == "contains" || mode == "endswith" ? ".*" : "")
         for x in p {
             switch x {

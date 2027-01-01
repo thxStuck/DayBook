@@ -2,7 +2,6 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-/// Facets: click adds `= value`, ⌥-click (or the context menu) adds `≠ value`.
 struct SidebarView: View {
     let model: CaseModel
     @State private var expanded: Set<String> = ["bookmarks", "presets", "detections", "hosts", "users", CaseSchema.SystemKey.channel]
@@ -25,7 +24,6 @@ struct SidebarView: View {
         .background(SnapshotRunner.active ? Color(nsColor: .windowBackgroundColor) : Color.clear)
     }
 
-    /// One section entry; the current one is highlighted.
     private func navRow(_ m: MainMode) -> some View {
         HStack(spacing: 8) {
             Label(m.title, systemImage: m.icon)
@@ -43,6 +41,7 @@ struct SidebarView: View {
 
     private func badge(_ m: MainMode) -> String? {
         switch m {
+        case .artifacts: String(model.store.sources.filter { $0.format == "windows-artifact" }.count)
         case .logs: String(model.store.sources.filter { $0.records + $0.carved > 0 }.count)
         case .detections: model.detections.map { String($0.filter { $0.hits > 0 }.count) }
         case .hosts: model.entities[.host].map { String($0.count) }
@@ -52,7 +51,6 @@ struct SidebarView: View {
         }
     }
 
-    /// Facets of the event views: presets, detections, files, bookmarks, entities, top values.
     @ViewBuilder private var facetSections: some View {
             Section(isExpanded: binding("presets")) {
                 ForEach(model.isLinux ? Presets.linux : Presets.all, id: \.group) { group in

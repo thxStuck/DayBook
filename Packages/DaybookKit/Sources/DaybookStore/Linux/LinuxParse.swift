@@ -1,24 +1,22 @@
 import EvtxCore
 import Foundation
 
-/// A unit of parallel work: a run of records of one text source, or one whole binary source.
 struct LinuxJob: Sendable {
     var source: Int
-    /// Byte range in the (unpacked) content; whole file for binary sources.
+
     var bytes: Range<Int>
-    /// Number of the line at `bytes.lowerBound` (1-based).
+
     var firstLine: Int
-    /// Text format (`TextFormats.named`).
+
     var formatName: String?
-    /// Classic syslog: year of the first dated record of the job.
+
     var firstYear: Int?
-    /// Time given to undated records before the job's first dated record.
+
     var carryTs: Int64?
-    /// The file has no dated record at all: undated records have the file's modification time.
+
     var noDates = false
 }
 
-/// Turns syslog time stamps into UTC, carrying the inferred year from line to line.
 struct SyslogClock {
     let zone: ZoneConverter
     var year: Int?
@@ -51,12 +49,11 @@ enum LinuxText {
         var format: TextLogFormat
         var jobs: [LinuxJob]
         var keys: [[RecordKey]]
-        /// Empty lines.
+
         var skipped: Int
         var noDates: Bool
     }
 
-    /// Lines grouped into records by `format`; empty lines are reported to `skipped`.
     static func forEachRecord(_ data: Data, in range: Range<Int>, firstNumber: Int, format: TextLogFormat,
                               skipped: (LogLine) -> Void = { _ in }, _ body: (TextRecord) -> Bool) {
         var current: TextRecord?
@@ -75,9 +72,6 @@ enum LinuxText {
         if !stopped, let c = current { _ = body(c) }
     }
 
-    /// Pass 1 of a text source: detects the format, splits the file into jobs at record starts and
-    /// returns the sort key of every record. nil when no known format fits.
-    // swiftlint:disable:next function_body_length
     static func plan(_ p: LinuxSourcePlan, data: Data, src: Int) -> Planned? {
         var sample: [LogLine] = []
         LogLines.forEach(data, in: 0..<data.count, firstNumber: 1) { line in
@@ -86,7 +80,6 @@ enum LinuxText {
         }
         guard let format = TextFormats.detect(p, sample: sample) else { return nil }
 
-        // Classic time stamps have no year: count year changes (Dec → Jan) to find the first one.
         var firstYear: Int?
         var sampleBsd = false
         forEachRecord(data, in: 0..<min(data.count, 1 << 20), firstNumber: 1, format: format) { r in
@@ -156,7 +149,6 @@ enum LinuxText {
         return Planned(format: format, jobs: jobs, keys: keys, skipped: skipped, noDates: firstDatedTs == nil)
     }
 
-    /// Pass 2: the records of a job, one per key of pass 1.
     static func records(_ p: LinuxSourcePlan, data: Data, job: LinuxJob) -> [CaseRecord] {
         guard let format = job.formatName.flatMap(TextFormats.named) else { return [] }
         var clock = SyslogClock(zone: p.zone, firstYear: job.firstYear)
@@ -189,7 +181,7 @@ enum LinuxText {
 }
 
 enum LinuxBinary {
-    /// Keys (pass 1) and records (pass 2) of wtmp / btmp / utmp / lastlog files.
+
     static func events(_ p: LinuxSourcePlan, data: Data, src: Int, users: [Int: String], records: Bool)
         -> (keys: [RecordKey], records: [CaseRecord], skipped: Int) {
         var keys: [RecordKey] = [], out: [CaseRecord] = []

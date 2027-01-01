@@ -7,19 +7,19 @@ public struct DQLGroupRow: Sendable, Hashable {
 }
 
 public struct DQLResult: Sendable {
-    /// Matching events; time-ordered unless `customOrder` (a `sort` by a field).
+
     public var events: ResultSet
-    /// Matching events before `sort` / `limit` (always time-ordered; for the histogram).
+
     public var filtered: ResultSet
     public var customOrder = false
     public var descending = false
-    /// The query has an explicit `sort time` stage (otherwise the viewer keeps its order).
+
     public var timeSort = false
-    /// Canonical keys of `group by` fields (nil when the query does not group).
+
     public var groupKeys: [String]?
     public var groups: [DQLGroupRow] = []
     public var groupsTruncated = false
-    /// Canonical keys requested by `select`.
+
     public var select: [String]?
     public var elapsedMs = 0.0
 
@@ -29,10 +29,9 @@ public struct DQLResult: Sendable {
     }
 }
 
-/// Executes DQL against a case using posting lists and the value dictionary.
 public final class DQLEngine: @unchecked Sendable {
     public let store: CaseStore
-    /// Parses a time literal in the user's display zone into FILETIME.
+
     public let parseTime: @Sendable (String) -> Int64?
     public var isCancelled: @Sendable () -> Bool = { false }
     public static let maxGroups = 20_000
@@ -85,8 +84,6 @@ public final class DQLEngine: @unchecked Sendable {
         return result
     }
 
-    // MARK: Fields
-
     enum FieldRef { case time; case key(UInt32, String); case entity(EntityKind, String); case tag; case rule; case ruleLevel }
 
     static let entityAliases: [String: (EntityKind, String)] = [
@@ -110,7 +107,7 @@ public final class DQLEngine: @unchecked Sendable {
     ]
 
     private var universe: ResultSet { ResultSet(range: 0..<UInt32(store.eventCount)) }
-    /// Key id of a known field that no event of the case has.
+
     static let absentKey = UInt32.max
 
     func resolve(_ field: String) throws -> FieldRef {
@@ -120,24 +117,22 @@ public final class DQLEngine: @unchecked Sendable {
         if ["tag", "bookmark", "@tag"].contains(lower) { return .tag }
         if lower == "@rule" { return .rule }
         if lower == "@rulelevel" { return .ruleLevel }
-        // A real field with exactly this name wins over an alias (Sysmon's "User" is not
-        // the System UserID alias "user").
+
         if let k = store.exactKeyId(field) { return .key(k, field) }
         if lower == "rule" { return .rule }
         if lower == "rulelevel" { return .ruleLevel }
         if let alias = Self.aliases[lower], let k = store.keyId(alias) { return .key(k, alias) }
         if let k = store.keyId(field) { return .key(k, store.keyName(k)) }
-        // Known names without any event in this case match nothing (no posting has this key):
-        // system keys (no flagged record, …) and the fields of the Linux parsers.
+
         if let alias = Self.aliases[lower], CaseSchema.SystemKey.all.contains(alias) { return .key(Self.absentKey, alias) }
         if store.platform == .linux, let name = LinuxVocabulary.field(lower) { return .key(Self.absentKey, name) }
+        if store.platform == .windows, let name = WindowsVocabulary.field(lower) { return .key(Self.absentKey, name) }
         let suggestions = store.fieldNames.filter { $0.lowercased().contains(lower) }.prefix(5)
         var msg = String(localized: "Неизвестное поле «\(field)»")
         if !suggestions.isEmpty { msg += ". " + String(localized: "Похожие: ") + suggestions.joined(separator: ", ") }
         throw DQLError(message: msg, position: -1)
     }
 
-    /// Canonical key for a field name (system aliases become `@…`, "time" stays "time").
     public func canonical(_ field: String) throws -> String {
         switch try resolve(field) {
         case .time: "time"
@@ -160,7 +155,6 @@ public final class DQLEngine: @unchecked Sendable {
         }
     }
 
-    /// Events matched by stored detection rules whose id/title (or level) matches.
     private func ruleSet(_ field: FieldRef, op: String, _ value: String) throws -> ResultSet {
         guard store.hasDetections() else {
             throw DQLError(message: String(localized: "Детекты для этого кейса ещё не запускались"), position: -1)
@@ -180,11 +174,9 @@ public final class DQLEngine: @unchecked Sendable {
         ResultSet(list: IdSet.union(try values.map { try store.entityMatching(kind, $0) }, universe: store.eventCount))
     }
 
-    // MARK: Evaluation
-
     private enum SetVal {
         case pos(ResultSet)
-        case neg(ResultSet)   // complement of the set
+        case neg(ResultSet)
     }
 
     func checkCancel() throws {
@@ -221,7 +213,7 @@ public final class DQLEngine: @unchecked Sendable {
                 }
             }
             if negs.isEmpty { return .pos(union(pos)) }
-            // (A ∪ ¬B ∪ ¬C) = ¬((B ∩ C) − A)
+
             var inter = negs[0]
             for n in negs.dropFirst() { inter = intersect(inter, n) }
             return .neg(inter.subtract(union(pos).list))
@@ -272,8 +264,6 @@ public final class DQLEngine: @unchecked Sendable {
         }
     }
 
-    /// Events where two fields of the same event compare as `op` (first value of each field;
-    /// case-insensitive except `==`). Only events that have both fields are decoded.
     private func fieldCompare(_ field: String, _ op: DQLOp, _ other: String) throws -> ResultSet {
         let a = try key(field), b = try key(other)
         let both = IdSet.intersect(IdSet.union(try store.allPostings(key: a).map(\.ids), universe: store.eventCount),
@@ -311,7 +301,6 @@ public final class DQLEngine: @unchecked Sendable {
         return ResultSet(list: out)
     }
 
-    /// Evaluates a filter expression (used by detection rules).
     public func evaluate(_ e: DQLExpr) throws -> ResultSet {
         switch try eval(e) {
         case let .pos(r): return r
@@ -319,7 +308,6 @@ public final class DQLEngine: @unchecked Sendable {
         }
     }
 
-    /// True when the field resolves (real field, alias, time, entity or tag).
     public func fieldExists(_ field: String) -> Bool { (try? resolve(field)) != nil }
 
     private func compare(_ field: String, _ op: DQLOp, _ value: String) throws -> SetVal {
@@ -410,7 +398,7 @@ public final class DQLEngine: @unchecked Sendable {
         if v.contains("*") || v.contains("?") { return try pattern(k, v, mode: .wildcard) }
         let ids = try store.valueIds(v, exact: exact)
         var lists = try store.postings(key: k, values: ids)
-        // "Information" in Event Viewer covers both level 0 (LogAlways) and 4.
+
         if v == "4", (try? canonical(field)) == CaseSchema.SystemKey.level {
             lists += try store.postings(key: k, values: try store.valueIds("0"))
         }
@@ -423,10 +411,6 @@ public final class DQLEngine: @unchecked Sendable {
 
     enum PatternMode { case contains, prefix, suffix, wildcard }
 
-    /// Substring / prefix / suffix / wildcard match on the value dictionary, then the
-    /// posting lists of the matching values (for one field, or every field when k is nil).
-    /// Value-dictionary matches are cached per engine: detection runs evaluate the same
-    /// field/pattern pairs (e.g. Image endswith \\powershell.exe) in many rules.
     var patternCache: [String: ResultSet] = [:]
     var warningsByKey: [String: String] = [:]
     var pendingWarnings: [String] = []
@@ -459,13 +443,13 @@ public final class DQLEngine: @unchecked Sendable {
             }
             let literal = value.split(whereSeparator: { "*?%_".contains($0) }).map(\.count).max() ?? 0
             candidates = try store.likeCandidates(like, literalLength: literal)
-            // LIKE treats % and _ as wildcards; recheck precisely when they occur.
+
             if mode == .wildcard || value.contains("%") || value.contains("_") {
                 let strings = try store.strings(candidates)
                 candidates = zip(candidates, strings).filter { matcher.test($0.1) }.map(\.0)
             }
         } else {
-            // SQLite LIKE folds ASCII case only: scan the dictionary with Unicode folding.
+
             candidates = try scanDictionary(key: k) { matcher.test($0) }
         }
         try checkCancel()
@@ -476,25 +460,17 @@ public final class DQLEngine: @unchecked Sendable {
         guard let net = CIDR(value) else {
             throw DQLError(message: String(localized: "Некорректная подсеть «\(value)» (ожидается, например, 10.0.0.0/8)"), position: -1)
         }
-        // The raw value is parsed here (not via the entity normaliser, which drops loopback
-        // and unspecified addresses on purpose).
+
         let matched = try scanDictionary(key: k) { net.contains($0) }
         return postingUnion(k, matched)
     }
 
-    /// SQL LIKE pattern for a wildcard pattern: `*` → `%`, `?` → `_`. Literal `%` and `_`
-    /// are LIKE wildcards too, so wildcard candidates are always re-checked exactly.
     static func likeSuperset(_ value: String) -> String {
         String(value.map { $0 == "*" ? "%" : ($0 == "?" ? "_" : $0) })
     }
 
-    /// CPU-time limit for one regular expression on one value. ICU regular expressions
-    /// backtrack, so some patterns are quadratic on long values; a value that hits the limit is
-    /// reported (`takeWarnings`) instead of hanging the query or being skipped silently. CPU
-    /// time of the matching thread (not wall time) keeps the outcome independent of machine load.
     public static let regexBudgetSeconds = 2.0
 
-    /// Warnings of the evaluations since the last call (e.g. regex time limits).
     public func takeWarnings() -> [String] {
         cacheLock.withLock {
             defer { pendingWarnings = [] }
@@ -540,11 +516,8 @@ public final class DQLEngine: @unchecked Sendable {
         return result
     }
 
-    /// 0 — no match, 1 — match, 2 — stopped by the time limit.
     static func regexTest(_ re: NSRegularExpression, _ s: String, budget: UInt64, _ cancelled: () -> Bool) -> UInt8 {
-        // ICU reports progress very often (about once per start position). Reading the wall
-        // clock there is cheap; the thread's CPU time and the cancel flag (which may lock) are
-        // checked at most every 20 ms.
+
         let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         var nextCheck = DispatchTime.now().uptimeNanoseconds + 20_000_000
         var outcome: UInt8 = 0
@@ -565,7 +538,6 @@ public final class DQLEngine: @unchecked Sendable {
         return outcome
     }
 
-    /// Tests every distinct value (of one field, or of the whole dictionary) in batches.
     private func scanDictionary(key: UInt32?, _ test: (String) -> Bool) throws -> [UInt32] {
         let ids: [UInt32]
         if let key {
@@ -591,8 +563,7 @@ public final class DQLEngine: @unchecked Sendable {
             self.value = value
             self.mode = mode
             if mode == .wildcard {
-                // `*` any run, `?` one character; everything else (backslashes included) is
-                // literal, so Windows paths like C:\Users\*\AppData\* work as typed.
+
                 var p = "^"
                 for ch in value {
                     switch ch {
@@ -618,8 +589,6 @@ public final class DQLEngine: @unchecked Sendable {
         }
     }
 
-    // MARK: Set helpers
-
     private func intersect(_ a: ResultSet, _ b: ResultSet) -> ResultSet {
         switch (a.storage, b.storage) {
         case let (.range(x), .range(y)):
@@ -637,9 +606,6 @@ public final class DQLEngine: @unchecked Sendable {
         return ResultSet(list: IdSet.union(sets.map(\.list), universe: store.eventCount))
     }
 
-    // MARK: Group by / sort
-
-    /// Value id per element of `list` for one field (UInt32.max when absent).
     private func column(_ k: UInt32, _ events: ResultSet) throws -> [UInt32] {
         let n = events.count
         var col = [UInt32](repeating: .max, count: n)
@@ -691,8 +657,6 @@ public final class DQLEngine: @unchecked Sendable {
         return (out, truncated)
     }
 
-    /// Events ordered by a field's value (numeric when both values are numbers), time order
-    /// within equal values; events without the field go last.
     private func sortBy(_ events: ResultSet, field: String, descending: Bool) throws -> [UInt32] {
         let k = try key(field)
         let list = events.list
@@ -727,8 +691,6 @@ extension CaseStore {
     }
 }
 
-
-/// IPv4 / IPv6 network for the `cidr` operator.
 struct CIDR {
     let bytes: [UInt8]
     let prefix: Int
@@ -753,8 +715,6 @@ struct CIDR {
         return nil
     }
 
-    /// Accepts IPv4, IPv6, IPv4-mapped IPv6 (`::ffff:10.0.0.1` matches IPv4 networks),
-    /// `[addr]` and a zone suffix (`fe80::1%12`).
     func contains(_ text: String) -> Bool {
         var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("["), let close = s.firstIndex(of: "]") { s = String(s[s.index(after: s.startIndex)..<close]) }
@@ -776,7 +736,7 @@ struct CIDR {
 }
 
 extension DQLExpr {
-    /// DQL text of the expression (round-trips through `DQLParser`).
+
     public var dql: String {
         func q(_ s: String) -> String {
             let plain = !s.isEmpty && s.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || "._-@$:/".unicodeScalars.contains($0) }

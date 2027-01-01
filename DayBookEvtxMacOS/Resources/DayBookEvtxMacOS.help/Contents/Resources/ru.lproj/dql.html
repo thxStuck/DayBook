@@ -5,16 +5,16 @@
 <meta name="robots" content="anchors">
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="Условие — это поле оператор значение. Условия соединяются словами and, or, not и скобками.">
-<meta name="keywords" content="Коротко, Условия, Значения и кавычки, Регистр, Операторы, Подстроки и маски, Регулярные выражения, Подсети, Числа, Время, Поиск по всем полям, Сравнение двух полей, Поля, Поля данных события, Системные поля и псевдонимы, Сущности, закладки и детекты, Конвейер, Сортировка, Limit, Группы, Ограничения, Ошибки, Как выполняется запрос, Готовые запросы">
+<meta name="keywords" content="Коротко, Артефакты Windows, Условия, Значения и кавычки, Регистр, Операторы, Подстроки и маски, Регулярные выражения, Подсети, Числа, Время, Поиск по всем полям, Сравнение двух полей, Поля, Поля данных события, Системные поля и псевдонимы, Сущности, закладки и детекты, Конвейер, Сортировка, Limit, Группы, Ограничения, Ошибки, Как выполняется запрос, Готовые запросы">
 
 <title>Язык запросов DQL — Справка DayBookEvtxMacOS</title>
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a href="index.html">Содержание</a><a class="external" href="https://thxstuck.github.io/DayBook/ru/">Документация на сайте</a></header>
+<header class="top"><a href="index.html">Содержание</a></header>
 <main>
 <h1 id="язык-запросов-dql"><a name="язык-запросов-dql"></a>Язык запросов DQL</h1>
-<nav class="toc"><ul><li><a href="#коротко">Коротко</a></li><li><a href="#условия">Условия</a></li><li class="sub"><a href="#значения-и-кавычки">Значения и кавычки</a></li><li class="sub"><a href="#регистр">Регистр</a></li><li><a href="#операторы">Операторы</a></li><li class="sub"><a href="#подстроки-и-маски">Подстроки и маски</a></li><li class="sub"><a href="#регулярные-выражения">Регулярные выражения</a></li><li class="sub"><a href="#подсети">Подсети</a></li><li><a href="#числа">Числа</a></li><li><a href="#время">Время</a></li><li><a href="#поиск-по-всем-полям">Поиск по всем полям</a></li><li><a href="#сравнение-двух-полей">Сравнение двух полей</a></li><li><a href="#поля">Поля</a></li><li class="sub"><a href="#поля-данных-события">Поля данных события</a></li><li class="sub"><a href="#системные-поля-и-псевдонимы">Системные поля и псевдонимы</a></li><li class="sub"><a href="#сущности-закладки-и-детекты">Сущности, закладки и детекты</a></li><li><a href="#конвейер">Конвейер</a></li><li class="sub"><a href="#сортировка">Сортировка</a></li><li class="sub"><a href="#limit">Limit</a></li><li class="sub"><a href="#группы">Группы</a></li><li><a href="#ограничения">Ограничения</a></li><li><a href="#ошибки">Ошибки</a></li><li><a href="#как-выполняется-запрос">Как выполняется запрос</a></li><li><a href="#готовые-запросы">Готовые запросы</a></li></ul></nav>
+<nav class="toc"><ul><li><a href="#коротко">Коротко</a></li><li><a href="#артефакты-windows">Артефакты Windows</a></li><li><a href="#условия">Условия</a></li><li class="sub"><a href="#значения-и-кавычки">Значения и кавычки</a></li><li class="sub"><a href="#регистр">Регистр</a></li><li><a href="#операторы">Операторы</a></li><li class="sub"><a href="#подстроки-и-маски">Подстроки и маски</a></li><li class="sub"><a href="#регулярные-выражения">Регулярные выражения</a></li><li class="sub"><a href="#подсети">Подсети</a></li><li><a href="#числа">Числа</a></li><li><a href="#время">Время</a></li><li><a href="#поиск-по-всем-полям">Поиск по всем полям</a></li><li><a href="#сравнение-двух-полей">Сравнение двух полей</a></li><li><a href="#поля">Поля</a></li><li class="sub"><a href="#поля-данных-события">Поля данных события</a></li><li class="sub"><a href="#системные-поля-и-псевдонимы">Системные поля и псевдонимы</a></li><li class="sub"><a href="#сущности-закладки-и-детекты">Сущности, закладки и детекты</a></li><li><a href="#конвейер">Конвейер</a></li><li class="sub"><a href="#сортировка">Сортировка</a></li><li class="sub"><a href="#limit">Limit</a></li><li class="sub"><a href="#группы">Группы</a></li><li><a href="#ограничения">Ограничения</a></li><li><a href="#ошибки">Ошибки</a></li><li><a href="#как-выполняется-запрос">Как выполняется запрос</a></li><li><a href="#готовые-запросы">Готовые запросы</a></li></ul></nav>
 <h2 id="коротко"><a name="коротко"></a>Коротко</h2>
 <pre><code>EventID = 4624 and LogonType in (3, 10) and not TargetUserName endswith &quot;$&quot;
 | group by TargetUserName, IpAddress
@@ -27,6 +27,13 @@
 <li>Последние 50 запросов хранятся в истории (кнопка с часами).</li>
 <li>Кнопка «?» открывает краткую подсказку.</li>
 </ul>
+<h2 id="артефакты-windows"><a name="артефакты-windows"></a>Артефакты Windows</h2>
+<ul>
+<li><code>ArtifactType exists | group by ArtifactType</code> показывает число записей каждого типа.</li>
+<li><code>ArtifactType = ETL and TraceProcessId exists</code> выбирает события трассировки с PID. Проверяйте найденные строки TraceStringsUnverified по другим полям.</li>
+<li><code>flag = timeFromFile</code> показывает записи со временем файла. Поле ArtifactTimeBasis указывает, откуда взята дата.</li>
+<li><code>flag = carved and flag = parseError</code> выбирает частично прочитанные фрагменты EVTX.</li>
+</ul>
 <h2 id="условия"><a name="условия"></a>Условия</h2>
 <p>Условие — это <code>поле оператор значение</code>. Условия соединяются словами <code>and</code>, <code>or</code>, <code>not</code> и скобками.</p>
 <ul>
@@ -36,7 +43,7 @@
 </ul>
 <h3 id="значения-и-кавычки"><a name="значения-и-кавычки"></a>Значения и кавычки</h3>
 <ul>
-<li>Без кавычек можно писать значения без пробелов и без символов <code>( ) , | &quot; &#x27; = ! &lt; &gt; ~</code>: <code>10.20.30.40</code>, <code>S-1-5-18</code>, <code>0x17</code>, <code>ADMIN$</code>, <code>C:\Windows\x.exe</code>, <code>*\powershell.exe</code>, <code>10.0.0.0/8</code>.</li>
+<li>Без кавычек можно писать значения без пробелов и без символов <code>( ) , | &quot; &#x27; = ! &lt; &gt; ~</code>: <code>198.51.100.40</code>, <code>S-1-5-18</code>, <code>0x17</code>, <code>ADMIN$</code>, <code>C:\Windows\x.exe</code>, <code>*\powershell.exe</code>, <code>10.0.0.0/8</code>.</li>
 <li>Значения с пробелами берутся в двойные или одинарные кавычки.</li>
 <li>Внутри кавычек экранируются только своя кавычка и <code>\\</code>. Любой другой <code>\</code> остаётся как есть, поэтому пути Windows можно вставлять без изменений: <code>Image = &quot;C:\Windows\System32\cmd.exe&quot;</code>.</li>
 <li>Имя поля с пробелами или совпадающее с ключевым словом пишется в обратных кавычках: <code>`Threat Name` contains Trojan</code>.</li>
@@ -87,9 +94,9 @@
 </ul>
 <h2 id="время"><a name="время"></a>Время</h2>
 <p>Поле <code>time</code> (также <code>timestamp</code>, <code>timecreated</code>) — это TimeCreated события, а если его нет — время записи в журнал.</p>
-<pre><code>time &gt;= &quot;2026-09-30 10:00&quot; and time &lt; &quot;2026-09-30 12:00&quot;
-time between &quot;2026-09-30 10:00&quot; and &quot;2026-09-30 12:00:30.5&quot;
-time &gt;= 2026-09-30T07:00Z</code></pre>
+<pre><code>time &gt;= &quot;2001-09-30 10:00&quot; and time &lt; &quot;2001-09-30 12:00&quot;
+time between &quot;2001-09-30 10:00&quot; and &quot;2001-09-30 12:00:30.5&quot;
+time &gt;= 2001-09-30T07:00Z</code></pre>
 <ul>
 <li>Формат: <code>ГГГГ-ММ-ДД[ ЧЧ:ММ[:СС[.fffffff]]]</code>, между датой и временем — пробел или <code>T</code>. Одна дата означает 00:00, доли секунды — до 7 цифр.</li>
 <li>Без суффикса время понимается <strong>в выбранном часовом поясе</strong> отображения. Суффикс <code>Z</code> — UTC, <code>+03:00</code> или <code>-05:00</code> — явное смещение (с двоеточием).</li>
@@ -121,7 +128,7 @@ TargetUserName != `SubjectUserName`</code></pre>
 <li><code>&lt;Data Name=&quot;X&quot;&gt;</code> даёт поле <code>X</code>; безымянный <code>&lt;Data&gt;</code> — поле <code>Data</code> (может повторяться).</li>
 <li>Для UserData имя — путь ниже корневого элемента через точку, атрибут — <code>путь.атрибут</code>.</li>
 <li>Если шаблон записи не найден, поля называются <code>Value[0]</code>, <code>Value[1]</code>, …</li>
-<li>Неизвестное имя поля даёт ошибку с подсказкой похожих имён.</li>
+<li>Неизвестное имя поля даёт ошибку с подсказкой похожих имён. Исключение — известные имена, которых нет в этом кейсе: системные поля, поля событий Windows, которые используют пресеты (<code>Attributes</code>, <code>TargetObject</code>, <code>CommandLine</code>…), в Windows-кейсе и поля Linux-парсеров в Linux-кейсе. Условие на такое поле просто ничего не находит, поэтому пресеты работают на любом кейсе.</li>
 </ul>
 <h3 id="системные-поля-и-псевдонимы"><a name="системные-поля-и-псевдонимы"></a>Системные поля и псевдонимы</h3>
 <table>
@@ -150,7 +157,7 @@ TargetUserName != `SubjectUserName`</code></pre>
 <tr><td><code>rule</code></td><td><code>=</code>, <code>!=</code>, <code>in</code>, <code>contains</code>, <code>exists</code></td><td>События, на которых сработало правило: по id или названию; <code>rule exists</code> — любое</td></tr>
 <tr><td><code>rulelevel</code></td><td><code>=</code>, <code>!=</code>, <code>in</code>, <code>&lt;</code>, <code>&gt;</code>…</td><td>По уровню сработавших правил: <code>informational</code>, <code>low</code>, <code>medium</code>, <code>high</code>, <code>critical</code></td></tr>
 </tbody></table>
-<p>Примеры: <code>anyip = 10.20.30.40</code>, <code>anyuser = &quot;CORP\j.doe&quot;</code>, <code>tag = red</code>, <code>rulelevel &gt;= high</code>.</p>
+<p>Примеры: <code>anyip = 198.51.100.40</code>, <code>anyuser = &quot;CORP\j.doe&quot;</code>, <code>tag = red</code>, <code>rulelevel &gt;= high</code>.</p>
 <h2 id="конвейер"><a name="конвейер"></a>Конвейер</h2>
 <p>После условий через <code>|</code> идут стадии. <code>|</code> перед ключевым словом стадии можно не писать; запрос может начинаться сразу со стадии: <code>| group by IpAddress</code>.</p>
 <table>

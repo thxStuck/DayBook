@@ -1,8 +1,6 @@
 import DaybookSigma
 import SwiftUI
 
-/// The "Update Sigma rules" sheet: installed and latest versions, what would be downloaded, then
-/// the download, the check and the result.
 struct RuleUpdateView: View {
     let model: CaseModel
     let close: () -> Void

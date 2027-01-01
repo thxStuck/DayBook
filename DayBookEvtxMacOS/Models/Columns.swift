@@ -2,7 +2,6 @@ import AppKit
 import DaybookStore
 import EvtxCore
 
-/// A table column. System columns map to virtual keys (`@Channel`, …) for click-to-filter.
 struct ColumnSpec: Identifiable, Hashable {
     enum Kind: Hashable {
         case time, computer, channel, eventId, level, provider, user, source, recordId, summary, actor
@@ -34,7 +33,6 @@ struct ColumnSpec: Identifiable, Hashable {
         }
     }
 
-    /// Key used for `=` / `!=` filters on this column.
     var filterKey: String? {
         switch kind {
         case .computer: CaseSchema.SystemKey.computer
@@ -60,7 +58,6 @@ struct ColumnSpec: Identifiable, Hashable {
 
     static let optional: [Kind] = [.actor, .provider, .user, .source, .recordId]
 
-    /// Log viewer: Event Viewer's column order (level, date and time, source, event id).
     static let viewer: [ColumnSpec] = [
         ColumnSpec(kind: .level, width: 110),
         ColumnSpec(kind: .time, width: 175),
@@ -70,7 +67,6 @@ struct ColumnSpec: Identifiable, Hashable {
         ColumnSpec(kind: .summary, width: 640),
     ]
 
-    /// Linux: no event ids; the program that wrote the line instead.
     static let linux: [ColumnSpec] = [
         ColumnSpec(kind: .time, width: 175),
         ColumnSpec(kind: .computer, width: 130),
@@ -105,7 +101,6 @@ struct ColumnSpec: Identifiable, Hashable {
     ]
 }
 
-/// Human-readable names for the System/Level and audit keywords (as Event Viewer shows them).
 enum EventText {
     static func level(_ level: UInt8?, keywords: UInt64?) -> String {
         if let kw = keywords {

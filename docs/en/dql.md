@@ -29,6 +29,13 @@ EventID = 4624 and LogonType in (3, 10) and not TargetUserName endswith "$"
 - The last 50 queries are kept in the history (the clock button).
 - The "?" button opens a short reference.
 
+## Windows artifacts
+
+- `ArtifactType exists | group by ArtifactType` counts records by type.
+- `ArtifactType = ETL and TraceProcessId exists` selects trace records with a PID. Verify TraceStringsUnverified against other fields.
+- `flag = timeFromFile` finds records with a file timestamp. Inspect ArtifactTimeBasis for the source of the date.
+- `flag = carved and flag = parseError` selects partially parsed EVTX fragments.
+
 ## Conditions
 
 A condition is `field operator value`. Conditions are combined with `and`, `or`, `not` and
@@ -42,7 +49,7 @@ parentheses.
 ### Values and quotes
 
 - Values without spaces and without the characters `( ) , | " ' = ! < > ~` can be written without
-  quotes: `10.20.30.40`, `S-1-5-18`, `0x17`, `ADMIN$`, `C:\Windows\x.exe`, `*\powershell.exe`,
+  quotes: `198.51.100.40`, `S-1-5-18`, `0x17`, `ADMIN$`, `C:\Windows\x.exe`, `*\powershell.exe`,
   `10.0.0.0/8`.
 - Values with spaces go in double or single quotes.
 - Inside quotes only the quote itself and `\\` are escaped. Any other `\` stays as is, so Windows paths
@@ -111,9 +118,9 @@ The `time` field (also `timestamp`, `timecreated`) is the event's TimeCreated, o
 there is none.
 
 ```
-time >= "2026-09-30 10:00" and time < "2026-09-30 12:00"
-time between "2026-09-30 10:00" and "2026-09-30 12:00:30.5"
-time >= 2026-09-30T07:00Z
+time >= "2001-09-30 10:00" and time < "2001-09-30 12:00"
+time between "2001-09-30 10:00" and "2001-09-30 12:00:30.5"
+time >= 2001-09-30T07:00Z
 ```
 
 - Format: `YYYY-MM-DD[ HH:MM[:SS[.fffffff]]]`, a space or `T` between date and time. A date alone
@@ -168,7 +175,10 @@ TargetUserName != `SubjectUserName`
 - For UserData the name is the path below the root element joined with dots; an attribute is
   `path.attribute`.
 - When a record's template is missing, fields are named `Value[0]`, `Value[1]`, …
-- An unknown field name is an error that suggests similar names.
+- An unknown field name is an error that suggests similar names. Known names absent from the case are
+  the exception: system fields, the Windows event fields the presets use (`Attributes`, `TargetObject`,
+  `CommandLine`…) in a Windows case and the Linux parsers' fields in a Linux case. A condition on such
+  a field finds nothing, so the presets work on any case.
 
 ### System fields and aliases
 
@@ -204,7 +214,7 @@ details, but cannot be queried yet.
 | `rule` | `=`, `!=`, `in`, `contains`, `exists` | Events matched by a rule, by id or title; `rule exists` — any rule |
 | `rulelevel` | `=`, `!=`, `in`, `<`, `>`… | By level of matched rules: `informational`, `low`, `medium`, `high`, `critical` |
 
-Examples: `anyip = 10.20.30.40`, `anyuser = "CORP\j.doe"`, `tag = red`, `rulelevel >= high`.
+Examples: `anyip = 198.51.100.40`, `anyuser = "CORP\j.doe"`, `tag = red`, `rulelevel >= high`.
 
 ## Pipeline
 

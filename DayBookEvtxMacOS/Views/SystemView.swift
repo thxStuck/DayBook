@@ -2,9 +2,6 @@ import AppKit
 import DaybookStore
 import SwiftUI
 
-/// Linux cases: what UAC recorded about the system — command output taken at collection time
-/// (processes, network, packages…), the collector's own lists and the collected configuration and
-/// autostart files. Files are read from the collection folder, read-only, on demand.
 struct SystemView: View {
     let model: CaseModel
     @State private var artifacts: [UacArtifact] = []
@@ -121,7 +118,6 @@ struct SystemView: View {
     }
 }
 
-/// Large read-only text (NSTextView: SwiftUI Text is slow with megabytes).
 struct PlainTextView: NSViewRepresentable {
     let text: String
 

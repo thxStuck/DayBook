@@ -1,9 +1,7 @@
 import Foundation
 
-/// OpenSSH server messages (auth.log / secure). Recognised lines get an `Action`, the account and
-/// the peer; every line keeps its text in `Message`.
 enum SshdMessages {
-    /// Account prefixes sshd writes before a user name.
+
     private static let userKinds = [("invalid user ", "invalid"), ("authenticating user ", "authenticating"), ("user ", "")]
 
     static func extract(_ message: Substring, into f: inout LinuxFields) -> UInt8? {
@@ -16,7 +14,7 @@ enum SshdMessages {
         if let rest = m.after("error: ") { m = rest; level = 2 } else if let rest = m.after("fatal: ") { m = rest; level = 1 }
 
         if let rest = m.after("Accepted ") {
-            if let key = rest.after("key ") {   // "Accepted key ED25519 SHA256:… found at /home/u/.ssh/authorized_keys:1"
+            if let key = rest.after("key ") {
                 f.action("key_accepted")
                 let parts = key.split(separator: " ", maxSplits: 2)
                 if parts.count >= 2 { f.add("KeyType", parts[0]); f.add("KeyFingerprint", parts[1]) }
@@ -60,7 +58,7 @@ enum SshdMessages {
             if let p = addressPort(rest) { f.peer(p.address); f.add("IpPort", p.port) }
             if let r = rest.range(of: ": ") { f.add("Reason", rest[r.upperBound...]) }
         } else if let rest = m.after("Starting session: ") {
-            // "command on pts/0 for u from 1.2.3.4 port 5 id 0", "shell on pts/1 …", "subsystem 'sftp' for …"
+
             f.action("session_start")
             if let r = rest.range(of: " for ", options: .backwards) {
                 var kind = rest[..<r.lowerBound]
@@ -91,7 +89,7 @@ enum SshdMessages {
         } else if m.hasPrefix("Received signal ") {
             f.action("signal")
         } else if PamMessages.extract(m, into: &f) {
-            // pam_unix(sshd:…) lines
+
         } else if let rest = m.after("PAM "), rest.contains("more authentication failure") {
             f.action("auth_failure")
             PamMessages.keyValues(rest, into: &f)
@@ -99,7 +97,6 @@ enum SshdMessages {
         return level
     }
 
-    /// "<method> for [invalid user ]<user> from <addr> port <port> ssh2[: <key type> <fingerprint>]"
     private static func authAttempt(_ s: Substring, into f: inout LinuxFields) {
         guard let forRange = s.range(of: " for ") else { return }
         f.add("AuthMethod", s[..<forRange.lowerBound])
@@ -115,7 +112,6 @@ enum SshdMessages {
         f.add("IpPort", p.port)
     }
 
-    /// "[invalid user |authenticating user |user ]<name>"
     private static func account(_ who: Substring, into f: inout LinuxFields) {
         for (prefix, status) in userKinds {
             if let name = who.after(prefix) {
@@ -127,7 +123,6 @@ enum SshdMessages {
         f.user("Target", who)
     }
 
-    /// "[invalid user |authenticating user |user ]<name> <addr> port <port>" or "<addr> port <port>".
     private static func byAccount(_ s: Substring, into f: inout LinuxFields) {
         guard let portRange = s.range(of: " port ", options: .backwards) else { return }
         let head = s[..<portRange.lowerBound]
@@ -139,7 +134,6 @@ enum SshdMessages {
         f.add("IpPort", s[portRange.upperBound...].leadingDigits)
     }
 
-    /// "<who> from <addr>[ port <port>]…" — the last " from " separates, since a user name can hold one.
     static func fromPort(_ s: Substring) -> (who: Substring, address: Substring, port: Substring)? {
         guard let r = s.range(of: " from ", options: .backwards) else { return nil }
         let rest = s[r.upperBound...]
@@ -147,7 +141,6 @@ enum SshdMessages {
         return (s[..<r.lowerBound], p.address, p.port)
     }
 
-    /// "<addr>[ port <port>]…"
     static func addressPort(_ s: Substring) -> (address: Substring, port: Substring)? {
         let address = s[..<(s.firstIndex(of: " ") ?? s.endIndex)]
         guard !address.isEmpty else { return nil }

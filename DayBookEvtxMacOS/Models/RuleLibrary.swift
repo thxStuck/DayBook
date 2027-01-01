@@ -1,9 +1,6 @@
 import DaybookSigma
 import Foundation
 
-/// Detection rules: the pack downloaded by "Update Sigma rules" (Application Support), else the
-/// pack shipped with the app (SigmaHQ + Hayabusa, DRL 1.1); plus an optional folder of the
-/// analyst's own rules.
 nonisolated enum RuleLibrary {
     static let customFolderKey = "rules.customFolder"
 
@@ -12,8 +9,6 @@ nonisolated enum RuleLibrary {
             ?? Bundle.main.url(forResource: "rules", withExtension: "json", subdirectory: "Rules")
     }
 
-    /// `~/Library/Application Support/<app>/Rules/rules.json` (a temporary folder in snapshot runs,
-    /// which must not change the analyst's rules).
     static var installedPackURL: URL {
         if ProcessInfo.processInfo.arguments.contains("-snapshot") {
             return FileManager.default.temporaryDirectory.appendingPathComponent("daybook-snapshot-rules/rules.json")
@@ -25,7 +20,6 @@ nonisolated enum RuleLibrary {
 
     static var hasInstalledPack: Bool { FileManager.default.fileExists(atPath: installedPackURL.path) }
 
-    /// The pack in use: the downloaded one when it is there, else the bundled one.
     static var packURL: URL? { hasInstalledPack ? installedPackURL : bundledPackURL }
 
     static var licenseText: String {
@@ -42,10 +36,12 @@ nonisolated enum RuleLibrary {
         do {
             set = try SigmaRuleSet.pack(Data(contentsOf: url))
         } catch where url == installedPackURL {
-            // A damaged download must not leave the app without rules.
+
             guard let bundled = bundledPackURL else { throw error }
             set = try SigmaRuleSet.pack(Data(contentsOf: bundled))
         }
+
+        set.merge(BuiltinRules.ruleSet())
         if let path = customFolder, !path.isEmpty {
             let folder = URL(fileURLWithPath: path)
             set.merge(.folder(folder, name: String(localized: "Свои: ") + folder.lastPathComponent))
@@ -53,7 +49,6 @@ nonisolated enum RuleLibrary {
         return set
     }
 
-    /// Versions recorded in a pack (without parsing its rules).
     struct PackInfo: Sendable {
         struct Source: Sendable {
             var name: String
@@ -82,7 +77,6 @@ nonisolated enum RuleLibrary {
         return PackInfo(generated: doc["generated"] as? String ?? "", sources: sources, installed: url == installedPackURL)
     }
 
-    /// Back to the bundled rules (removes the downloaded pack).
     static func removeInstalledPack() throws {
         if hasInstalledPack { try FileManager.default.removeItem(at: installedPackURL) }
     }

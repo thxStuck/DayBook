@@ -1,8 +1,7 @@
 import Foundation
 
-/// Field extraction for syslog messages by program. Unknown programs keep only `Message`.
 enum SyslogMessages {
-    /// Adds the fields of `message`; returns a level when the text itself states one.
+
     static func extract(program: Substring, message: Substring, into f: inout LinuxFields) -> UInt8? {
         switch program {
         case "sshd", "sshd-session", "sshd-auth": return SshdMessages.extract(message, into: &f)
@@ -20,7 +19,6 @@ enum SyslogMessages {
     }
 }
 
-/// `pam_unix(sshd:session): session opened for user root(uid=0) by (uid=0)` and the like.
 enum PamMessages {
     static func extract(_ m: Substring, into f: inout LinuxFields) -> Bool {
         guard m.hasPrefix("pam_"), let open = m.firstIndex(of: "("), let close = m.range(of: "): ") else { return false }
@@ -33,7 +31,7 @@ enum PamMessages {
         let text = m[close.upperBound...]
         if let rest = text.after("session opened for user ") {
             f.action("session_opened")
-            // "root(uid=0) by alice(uid=1000)", "root by (uid=0)", "root(uid=0) by (uid=0)"
+
             let parts = rest.components(separatedBy: " by ")
             f.user("Target", parts[0].components(separatedBy: "(")[0])
             if let uid = Substring(parts[0]).between("(uid=", ")") { f.add("TargetUid", uid) }
@@ -58,7 +56,6 @@ enum PamMessages {
         return true
     }
 
-    /// `logname= uid=0 euid=0 tty=ssh ruser= rhost=1.2.3.4  user=root`
     static func keyValues(_ s: Substring, into f: inout LinuxFields) {
         for (k, v) in s.keyValues() {
             switch k {
@@ -75,14 +72,13 @@ enum PamMessages {
     }
 }
 
-/// `alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id`
 enum SudoMessages {
     static func extract(_ m: Substring, into f: inout LinuxFields) {
         if PamMessages.extract(m, into: &f) { return }
         guard let sep = m.range(of: " : ") else { return }
         f.user("Subject", m[..<sep.lowerBound])
         var rest = m[sep.upperBound...]
-        if let c = rest.range(of: "COMMAND=") {   // the command is last and may itself contain " ; "
+        if let c = rest.range(of: "COMMAND=") {
             f.add("CommandLine", rest[c.upperBound...])
             rest = rest[..<c.lowerBound]
         }
@@ -111,7 +107,6 @@ enum SudoMessages {
     }
 }
 
-/// `(to root) alice on pts/0`, `FAILED SU (to root) alice on pts/0`.
 enum SuMessages {
     static func extract(_ m: Substring, into f: inout LinuxFields) {
         if PamMessages.extract(m, into: &f) { return }
@@ -131,7 +126,6 @@ enum SuMessages {
     }
 }
 
-/// `New session 12 of user alice.`, `Session 12 logged out. …`, `Removed session 12.`
 enum LogindMessages {
     static func extract(_ m: Substring, into f: inout LinuxFields) {
         if let rest = m.after("New session ") {
@@ -152,7 +146,6 @@ enum LogindMessages {
     }
 }
 
-/// `(root) CMD (command)`.
 enum CronMessages {
     static func extract(_ m: Substring, into f: inout LinuxFields) {
         if PamMessages.extract(m, into: &f) { return }
@@ -169,7 +162,6 @@ enum CronMessages {
     }
 }
 
-/// shadow-utils: useradd, groupadd, usermod, userdel, passwd, chpasswd, …
 enum AccountMessages {
     static func extract(program: Substring, _ m: Substring, into f: inout LinuxFields) {
         if PamMessages.extract(m, into: &f) { return }
@@ -221,13 +213,12 @@ enum AccountMessages {
     }
 }
 
-/// Netfilter LOG lines (`[UFW BLOCK] IN=eth0 OUT= … SRC=1.2.3.4 DST=… PROTO=TCP SPT=… DPT=22 …`).
 enum KernelMessages {
     static func extract(_ m: Substring, into f: inout LinuxFields) {
         guard let inRange = m.range(of: "IN="), m.contains(" SRC="), m.contains(" DST=") else { return }
         f.action("firewall")
         var prefix = m[..<inRange.lowerBound]
-        if prefix.hasPrefix("["), let close = prefix.firstIndex(of: "]") {   // "[ 1234.567890] " uptime stamp
+        if prefix.hasPrefix("["), let close = prefix.firstIndex(of: "]") {
             let inner = prefix[prefix.index(after: prefix.startIndex)..<close]
             if inner.allSatisfy({ $0 == " " || $0 == "." || $0.isNumber }) { prefix = prefix[prefix.index(after: close)...] }
         }

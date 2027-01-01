@@ -1,7 +1,6 @@
 import EvtxCore
 import Foundation
 
-/// `/var/log/dpkg.log`: `2026-09-27 01:30:49 install libfoo:amd64 <none> 1.2-3`.
 struct DpkgFormat: TextLogFormat {
     var name: String { "dpkg" }
     static let actions: Set<String> = ["startup", "status", "install", "upgrade", "remove", "purge", "configure", "trigproc", "conffile"]
@@ -56,14 +55,12 @@ struct DpkgFormat: TextLogFormat {
     }
 }
 
-/// Parses `Start-Date: 2026-09-27  01:30:48` (apt writes two spaces).
 private func aptStamp(_ value: Substring) -> SyslogLine.Stamp? {
     var s = value.replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces)
     guard let t = s.withUTF8({ LinuxTime.iso($0, 0) }) else { return nil }
     return .iso(wall: t.wall, offset: t.offset)
 }
 
-/// `/var/log/apt/history.log`: one transaction per `Start-Date:` block.
 struct AptHistoryFormat: TextLogFormat {
     var name: String { "apt-history" }
 
@@ -85,7 +82,7 @@ struct AptHistoryFormat: TextLogFormat {
         f.add("Message", value("Commandline") ?? Substring(record.first.text))
         f.action("apt_transaction")
         f.add("CommandLine", value("Commandline"))
-        if let by = value("Requested-By") {   // "alice (1000)"
+        if let by = value("Requested-By") {
             let parts = by.split(separator: " ")
             f.user("Subject", parts.first)
             if parts.count > 1 { f.add("SubjectUid", parts[1].trimmingCharacters(in: CharacterSet(charactersIn: "()"))) }
@@ -98,7 +95,6 @@ struct AptHistoryFormat: TextLogFormat {
     }
 }
 
-/// `/var/log/apt/term.log`: the terminal output of each run, from `Log started:` to `Log ended:`.
 struct AptTermFormat: TextLogFormat {
     var name: String { "apt-term" }
 
@@ -120,8 +116,6 @@ struct AptTermFormat: TextLogFormat {
     }
 }
 
-/// MySQL / MariaDB general query log: `260926 22:45:37\t     4 Connect\troot@localhost on db using Socket`;
-/// the time is written only when it changes, so a statement without one has the previous time.
 struct MysqlGeneralFormat: TextLogFormat {
     var name: String { "mysql-general" }
 
@@ -129,7 +123,6 @@ struct MysqlGeneralFormat: TextLogFormat {
         line.text.hasSuffix("started with:") || statement(line.text) != nil
     }
 
-    /// (time, connection id, command, argument) of a statement line.
     static func statement(_ line: String) -> (stamp: SyslogLine.Stamp?, id: Substring, command: Substring, argument: Substring)? {
         var copy = line
         let scanned = copy.withUTF8 { b -> (SyslogLine.Stamp, Int)? in
@@ -172,7 +165,7 @@ struct MysqlGeneralFormat: TextLogFormat {
         f.add("DbCommand", s.command)
         f.add("DbArgument", argument)
         if s.command == "Connect" {
-            // "root@localhost on mysql using Socket"
+
             let a = Substring(argument)
             if let on = a.range(of: " on ") {
                 f.add("DbUser", a[..<on.lowerBound])

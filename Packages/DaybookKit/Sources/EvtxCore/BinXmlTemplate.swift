@@ -1,6 +1,5 @@
 import Foundation
 
-/// 16-byte GUID in on-disk (mixed-endian) layout.
 public struct EvtxGUID: Hashable, Sendable {
     public let lo: UInt64
     public let hi: UInt64
@@ -10,7 +9,6 @@ public struct EvtxGUID: Hashable, Sendable {
         hi = b.u64u(o + 8)
     }
 
-    /// First four bytes; equals the template identifier stored in a TemplateInstance.
     public var prefix: UInt32 { UInt32(truncatingIfNeeded: lo) }
 
     public var string: String {
@@ -22,12 +20,10 @@ enum NodeKind: UInt8 {
     case element, text, substitution, charRef, entityRef, cdata, pi
 }
 
-/// A node of a compiled template, stored in document (pre-)order. An element's subtree
-/// occupies the index range `(self, end)`.
 struct TemplateNode {
     var kind: NodeKind
-    var str: Int32 = -1          // element / entity / PI-target name, or text / CDATA
-    var str2: Int32 = -1         // PI data
+    var str: Int32 = -1
+    var str2: Int32 = -1
     var end: Int32 = 0
     var attrStart: Int32 = 0
     var attrCount: Int32 = 0
@@ -43,18 +39,15 @@ struct TemplateAttribute {
     var partCount: Int32
 }
 
-/// Chunk-independent compiled form of a BinXML template definition: every name is
-/// resolved to a string, so the same object can render records from any chunk
-/// (needed when a carved record's template lives in another chunk).
 public final class CompiledTemplate: @unchecked Sendable {
     let nodes: [TemplateNode]
     let attributes: [TemplateAttribute]
-    let parts: [TemplateNode]        // attribute value parts (text / substitution / refs)
+    let parts: [TemplateNode]
     let strings: [String]
     public let guid: EvtxGUID?
-    /// Highest substitution index referenced + 1.
+
     public let substitutionCount: Int
-    /// Declared value type per substitution index (0 when not referenced).
+
     let declaredTypes: [UInt8]
     let fingerprint: Int
 
@@ -84,7 +77,6 @@ public final class CompiledTemplate: @unchecked Sendable {
     }
 }
 
-/// Per-chunk cache of names (keyed by chunk offset).
 final class NameTable {
     private var cache: [UInt32: String] = [:]
     let chunk: UnsafeRawBufferPointer
@@ -92,7 +84,6 @@ final class NameTable {
 
     init(chunk: UnsafeRawBufferPointer) { self.chunk = chunk }
 
-    /// Name structure: next offset (4) | hash (2) | character count (2) | UTF-16 | NUL (2).
     func name(at offset: Int) throws -> (String, Int) {
         let count = Int(try chunk.u16(offset + 6))
         let size = 8 + count * 2 + 2
@@ -105,8 +96,6 @@ final class NameTable {
         return (s, size)
     }
 
-    /// Reads a name referenced at `pos` (the 4-byte offset was just consumed). When the
-    /// name is stored inline (offset == current position), `pos` advances past it.
     func resolve(_ nameOffset: Int, pos: inout Int) throws -> String {
         let (s, size) = try name(at: nameOffset)
         if nameOffset == pos { pos += size }
@@ -114,7 +103,6 @@ final class NameTable {
     }
 }
 
-/// Compiles BinXML token streams (template definitions or raw fragments) into `CompiledTemplate`.
 struct TemplateCompiler {
     let chunk: UnsafeRawBufferPointer
     let names: NameTable
@@ -130,7 +118,6 @@ struct TemplateCompiler {
         self.names = names
     }
 
-    /// Template definition header at `offset`: next (4) | GUID (16) | data size (4) | data.
     static func compileDefinition(at offset: Int, chunk: UnsafeRawBufferPointer, names: NameTable) throws -> CompiledTemplate {
         guard offset >= 0, offset + 24 <= chunk.count else {
             throw EvtxError.invalidTemplate(offset: offset, reason: "header out of bounds")
@@ -145,14 +132,13 @@ struct TemplateCompiler {
         do {
             try c.compile(start, start + size, dependencyIds: true)
         } catch {
-            // EVTX writes dependency ids in definitions; fall back for odd producers.
+
             c = TemplateCompiler(chunk: chunk, names: names)
             try c.compile(start, start + size, dependencyIds: false)
         }
         return c.finish(guid: guid)
     }
 
-    /// Compiles a raw nested fragment (a BinXml substitution value that is not a template instance).
     static func compileFragment(_ start: Int, _ end: Int, chunk: UnsafeRawBufferPointer, names: NameTable) throws -> CompiledTemplate {
         var c = TemplateCompiler(chunk: chunk, names: names)
         do {
@@ -208,8 +194,6 @@ struct TemplateCompiler {
         while let idx = open.popLast() { nodes[idx].end = Int32(nodes.count) }
     }
 
-    /// OpenStartElement: token | [dependency id (2)] | data size (4) | name offset (4) |
-    /// [inline name] | [attribute list size (4) when token has 0x40] | attributes | close.
     private mutating func openElement(_ p: Int, end: Int, dependencyIds: Bool, open: inout [Int]) throws -> Int {
         let tok = try chunk.u8(p)
         var pos = p + 1 + (dependencyIds ? 2 : 0) + 4
@@ -260,31 +244,30 @@ struct TemplateCompiler {
         return pos
     }
 
-    /// Parses one content token (value text, substitution, references, CDATA, PI).
     private mutating func valueToken(_ p: Int, into node: inout TemplateNode) throws -> Int {
         let tok = try chunk.u8(p)
         switch tok & 0xBF {
-        case 0x05: // value text: token | value type (1) | char count (2) | UTF-16
+        case 0x05:
             let count = Int(try chunk.u16(p + 2))
             node.kind = .text
             node.str = intern(try text(p + 4, count))
             return p + 4 + count * 2
-        case 0x07: // CDATA: token | char count (2) | UTF-16
+        case 0x07:
             let count = Int(try chunk.u16(p + 1))
             node.kind = .cdata
             node.str = intern(try text(p + 3, count))
             return p + 3 + count * 2
-        case 0x08: // character reference: token | value (2)
+        case 0x08:
             node.kind = .charRef
             node.charRef = try chunk.u16(p + 1)
             return p + 3
-        case 0x09: // entity reference: token | name offset (4)
+        case 0x09:
             var pos = p + 5
             let name = try names.resolve(Int(try chunk.u32(p + 1)), pos: &pos)
             node.kind = .entityRef
             node.str = intern(name)
             return pos
-        case 0x0A: // PI target (name), followed by PI data: token | char count (2) | UTF-16
+        case 0x0A:
             var pos = p + 5
             let target = try names.resolve(Int(try chunk.u32(p + 1)), pos: &pos)
             node.kind = .pi
@@ -295,7 +278,7 @@ struct TemplateCompiler {
                 pos += 3 + count * 2
             }
             return pos
-        case 0x0D, 0x0E: // substitution: token | index (2) | value type (1)
+        case 0x0D, 0x0E:
             node.kind = .substitution
             node.sub = try chunk.u16(p + 1)
             node.declaredType = try chunk.u8(p + 3)

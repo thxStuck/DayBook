@@ -2,7 +2,7 @@ import EvtxCore
 import Foundation
 
 extension CaseStore {
-    /// Boot times per host from wtmp `reboot` records (Linux).
+
     func linuxBootTimes() throws -> [String: [Int64]] {
         var out: [String: [Int64]] = [:]
         for r in try rows(try matching(key: "Action", value: "boot")) {
@@ -14,9 +14,6 @@ extension CaseStore {
     }
 }
 
-/// Linux logon sessions from wtmp, as `last` shows them: a login (USER_PROCESS) ends with the next
-/// logout (DEAD_PROCESS) on the same terminal, or with the next boot or shutdown of the host
-/// (then the session was not closed by a logout).
 public enum LinuxSessionBuilder {
     public static func build(_ store: CaseStore) throws -> SessionAnalysis {
         let wtmp = try store.matching(key: CaseSchema.SystemKey.channel, value: "wtmp")
@@ -28,7 +25,7 @@ public enum LinuxSessionBuilder {
                                                         "IpAddress", "WorkstationName", "ProcessId"])
             .sorted { ($0.ts, $0.id) < ($1.ts, $1.id) }
         let boots = try store.linuxBootTimes()
-        var open: [String: FieldEvent] = [:]   // host|terminal → login
+        var open: [String: FieldEvent] = [:]
         var sessions: [LogonSession] = []
         var unmatched = 0
         func close(_ login: FieldEvent, end: FieldEvent?) {
@@ -52,7 +49,7 @@ public enum LinuxSessionBuilder {
             case "logout":
                 let k = host + "|" + (e.f("Terminal") ?? "?")
                 if let login = open.removeValue(forKey: k) { close(login, end: e) } else { unmatched += 1 }
-            default:   // boot / shutdown ends every open session of the host
+            default:
                 for k in open.keys.filter({ $0.hasPrefix(host + "|") }) { close(open.removeValue(forKey: k)!, end: e) }
             }
         }

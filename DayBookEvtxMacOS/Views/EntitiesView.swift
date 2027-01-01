@@ -2,7 +2,6 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-/// Sortable row model for the entity tables.
 nonisolated struct EntityRowItem: Identifiable, Sendable {
     let info: EntityInfo
     var id: Int { info.id }
@@ -33,7 +32,7 @@ struct EntitiesView: View {
     @State private var selection: Int?
     @AppStorage("hideBuiltinEntities") private var hideBuiltin = false
 
-    static func roleName(_ r: EntityRole) -> String {
+    nonisolated static func roleName(_ r: EntityRole) -> String {
         switch r {
         case .logging: String(localized: "журнал")
         case .source: String(localized: "источник")

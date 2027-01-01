@@ -3,8 +3,6 @@ import DaybookStore
 import EvtxCore
 import SwiftUI
 
-/// Main event grid: AppKit `NSTableView` (view-based, fixed row height, lazy paged data),
-/// because SwiftUI `Table` does not stay smooth with millions of rows.
 struct EventTable: NSViewRepresentable {
     let model: CaseModel
     let generation: Int
@@ -13,7 +11,6 @@ struct EventTable: NSViewRepresentable {
     var timeline = false
 
     func makeCoordinator() -> EventTableCoordinator { EventTableCoordinator(model: model) }
-
 
     func makeNSView(context: Context) -> NSScrollView {
         let table = NSTableView()
@@ -69,8 +66,6 @@ struct EventTable: NSViewRepresentable {
     }
 }
 
-/// Target object for closure-based menu items (kept alive by `representedObject`,
-/// because `NSMenuItem.target` is weak).
 final class MenuAction: NSObject {
     private let handler: () -> Void
     init(_ handler: @escaping () -> Void) { self.handler = handler }
@@ -102,9 +97,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
 
     init(model: CaseModel) { self.model = model }
 
-    // MARK: Columns
-
-    /// Linux lines have a program where Windows events have a provider ("source").
     private func title(_ spec: ColumnSpec) -> String {
         model.isLinux && spec.kind == .provider ? String(localized: "Программа") : spec.title
     }
@@ -161,8 +153,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         }
     }
 
-    // MARK: Data
-
     func numberOfRows(in tableView: NSTableView) -> Int { model.rows.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -191,6 +181,7 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         tf.font = spec.kind == .time ? monoFont : regularFont
         if spec.kind == .time {
             let f = r.row.flags
+            tf.toolTip = f.contains(.timeFromFile) ? "Время изменения файла. Время события неизвестно." : nil
             if f.contains(.parseError) { tf.textColor = .systemRed }
             else if f.contains(.carved) || f.contains(.staleChunk) || f.contains(.afterGap) { tf.textColor = .systemOrange }
             else { tf.textColor = .labelColor }
@@ -200,9 +191,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         return cell
     }
 
-    /// Table cells are one line: Windows values use CR LF, which a text field would draw as a
-    /// line break over the next rows. Line breaks become a visible ⏎, tabs a space; the full
-    /// value stays in the details panel.
     static func singleLine(_ s: String) -> String {
         guard s.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\t" || $0 == "\r\n" }) else { return s }
         var out = ""
@@ -245,11 +233,11 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     func text(_ r: DisplayRow, _ spec: ColumnSpec) -> String {
         let e = r.row
         switch spec.kind {
-        case .time: return model.formatter.string(e.ts)
+        case .time: return (e.flags.contains(.timeFromFile) ? "≈ " : "") + model.formatter.string(e.ts)
         case .computer: return e.computer
         case .channel: return e.channel
-        case .eventId: return String(e.eventId)
-        case .level: return EventText.level(e.level, keywords: e.keywords)
+        case .eventId: return e.channel.hasPrefix("Windows / ") && e.channel != "Windows / ETL" && e.eventId == 0 ? "—" : String(e.eventId)
+        case .level: return e.channel.hasPrefix("Windows / ") && e.channel != "Windows / ETL" && e.eventId == 0 ? "—" : EventText.level(e.level, keywords: e.keywords)
         case .provider: return e.provider
         case .user: return e.user ?? ""
         case .source: return e.source < model.store.sources.count ? model.store.sources[e.source].name : ""
@@ -263,7 +251,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         }
     }
 
-    /// Value used for `=` / `!=` filters (raw, not the display label).
     func filterValue(_ r: DisplayRow, _ spec: ColumnSpec) -> String? {
         let e = r.row
         switch spec.kind {
@@ -280,8 +267,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         }
     }
 
-    // MARK: Timeline decorations
-
     private static let palette: [NSColor] = [.systemBlue, .systemGreen, .systemOrange, .systemPurple, .systemPink,
                                              .systemTeal, .systemRed, .systemIndigo, .systemBrown, .systemYellow, .systemMint, .systemCyan]
 
@@ -296,7 +281,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         return (model.store.timestamp(a), model.store.timestamp(b))
     }
 
-    /// "3 ч 12 мин" when more than an hour passed since the previous row.
     func gapBefore(_ row: Int) -> String? {
         guard let (a, b) = timestamps(row) else { return nil }
         let secs = abs(b - a) / FileTime.ticksPerSecond
@@ -374,21 +358,17 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
         if alert.runModal() == .alertFirstButtonReturn { model.setNote(id, field.stringValue) }
     }
 
-    // MARK: Selection and sorting
-
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !applyingSelection, let table else { return }
         let id = table.selectedRow >= 0 ? model.rows.eventId(at: table.selectedRow) : nil
         model.select(id)
-        // Clicking an event shows its details on the right even if the panel was closed.
+
         if id != nil, !model.showDetails { model.showDetails = true }
     }
 
     func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
         if tableColumn.identifier.rawValue == "time" { model.ascending.toggle() }
     }
-
-    // MARK: Context menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -466,9 +446,6 @@ final class EventTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewD
     }
 }
 
-
-/// Row view that draws a separator above the first event of a day (accent) or after a
-/// long pause (dashed orange) in timeline mode.
 final class TimelineRowView: NSTableRowView {
     static let id = NSUserInterfaceItemIdentifier("timelineRow")
     enum Marker { case none, day, gap }

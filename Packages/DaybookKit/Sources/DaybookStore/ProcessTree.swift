@@ -1,9 +1,9 @@
 import Foundation
 
 public enum ProcessSource: String, Sendable, CaseIterable {
-    case sysmon      // Sysmon 1 / 5, linked by ProcessGuid (exact)
-    case security    // Security 4688 / 4689, linked by PID (heuristic)
-    case audit       // Linux auditd execve, linked by PPID (heuristic)
+    case sysmon
+    case security
+    case audit
 }
 
 public final class ProcessNode: Identifiable, @unchecked Sendable {
@@ -15,14 +15,12 @@ public final class ProcessNode: Identifiable, @unchecked Sendable {
     public let user: String?
     public let start: Int64?
     public var end: Int64?
-    /// Event that created the process (nil for synthetic parents).
+
     public let event: UInt32?
     public let guid: String?
-    /// Parent was never logged (process started before the log begins): built from the
-    /// child's ParentImage / ParentProcessId.
+
     public let synthetic: Bool
-    /// Parent found by PID (4688): the latest process with that PID that started earlier on
-    /// the same host and boot and had not exited — a heuristic, not a recorded link.
+
     public var linkedByPID = false
     public var children: [ProcessNode]?
     public var extra: [String: String]
@@ -58,7 +56,7 @@ public struct ProcessForest: Sendable {
     public let processCount: Int
     public let syntheticCount: Int
     public let pidLinkedCount: Int
-    /// Creation events whose ProcessGuid was already seen (kept out of the tree).
+
     public var repeatedGuidEvents = 0
 }
 
@@ -71,9 +69,6 @@ public enum ProcessTreeBuilder {
         }
     }
 
-    /// Linux: every execve auditd logged. exec keeps the PID, so a process that runs several
-    /// programs appears once per program; a child hangs under the latest earlier exec of its PPID
-    /// on the same host and boot (heuristic, flagged as linked by PID).
     private static func audit(_ store: CaseStore) throws -> ProcessForest {
         let created = try store.matching(key: "Action", value: "process_exec")
         let boots = try store.linuxBootTimes()
@@ -181,14 +176,14 @@ public enum ProcessTreeBuilder {
             let n = StringKey.number(pid).map(String.init) ?? pid.lowercased()
             return "\(h)|\(bootSegment(boots[h], ts))|\(n)"
         }
-        // Exit times per (host, boot, pid), sorted.
+
         var exits: [String: [Int64]] = [:]
         for e in try store.fieldEvents(ended, names: ["ProcessId"]) {
             if let pid = e.f("ProcessId") { exits[pidKey(e.computer, e.ts, pid), default: []].append(e.ts) }
         }
         for k in exits.keys { exits[k]?.sort() }
 
-        var byPid: [String: [ProcessNode]] = [:]   // creation order
+        var byPid: [String: [ProcessNode]] = [:]
         var all: [ProcessNode] = []
         var roots: [ProcessNode] = []
         var nextId = 0, synthetic = 0, linked = 0
@@ -202,7 +197,7 @@ public enum ProcessTreeBuilder {
             all.append(n)
             if let ppid = e.f("ProcessId") {
                 let key = pidKey(e.computer, e.ts, ppid)
-                // Latest earlier process with this PID that had not exited before the child started.
+
                 let candidate = byPid[key]?.last { p in
                     guard let s = p.start, s <= e.ts else { return false }
                     if let ex = exits[key]?.first(where: { $0 >= s }), ex < e.ts { return false }
@@ -226,13 +221,13 @@ public enum ProcessTreeBuilder {
             }
             if let pid = e.f("NewProcessId") { byPid[pidKey(e.computer, e.ts, pid), default: []].append(n) }
         }
-        // Exit times on nodes.
+
         for (key, list) in byPid {
             for n in list {
                 if let s = n.start, let ex = exits[key]?.first(where: { $0 >= s }) { n.end = ex }
             }
         }
-        // Synthetic parents with the same image and PID on the same host+boot are one process.
+
         return ProcessForest(roots: sortTree(mergeSynthetic(roots)), processCount: all.count,
                              syntheticCount: synthetic, pidLinkedCount: linked)
     }

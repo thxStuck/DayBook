@@ -1,31 +1,27 @@
 import DaybookStore
 import Foundation
 
-/// A rule translated to DQL. `query` is the exact DQL that is evaluated, so analysts can
-/// read it, run it from the query bar and adjust it.
 public struct CompiledSigmaRule: Sendable {
     public let rule: SigmaRule
     public let expr: DQLExpr?
-    /// Why the rule cannot be evaluated (nil when supported).
+
     public let unsupported: String?
-    /// Event families the rule is evaluated on, with the field renames that were applied.
+
     public let variants: [String]
-    /// Fields the rule uses that never occur in the case (conditions on them are false,
-    /// `field: null` is true) — shown so a silent rule is not mistaken for a clean result.
+
     public let absentFields: [String]
     public var query: String { expr?.dql ?? "" }
 }
 
-/// What the compiler needs to know about the case.
-public struct SigmaFieldCatalog {
-    /// True when a field with exactly this (case-sensitive) name occurs in the case.
-    public let has: (String) -> Bool
-    /// Hayabusa field aliases (alias → XML path).
+public struct SigmaFieldCatalog: Sendable {
+
+    public let has: @Sendable (String) -> Bool
+
     public let aliases: [String: String]
-    /// The system the case comes from: Windows rules run on .evtx cases, Linux rules on UAC cases.
+
     public let platform: CasePlatform
 
-    public init(has: @escaping (String) -> Bool, aliases: [String: String], platform: CasePlatform = .windows) {
+    public init(has: @escaping @Sendable (String) -> Bool, aliases: [String: String], platform: CasePlatform = .windows) {
         self.has = has
         self.aliases = aliases
         self.platform = platform
@@ -35,15 +31,13 @@ public struct SigmaFieldCatalog {
 struct SigmaUnsupported: Error { let reason: String }
 
 public enum SigmaCompiler {
-    // MARK: Logsource → event families
 
-    /// One family of events a rule is evaluated on (e.g. Sysmon 1, Security 4688).
     struct Variant {
         let label: String
         let base: DQLExpr
-        /// Sigma field → field of these events (only where values mean the same thing).
+
         var renames: [String: String] = [:]
-        /// Value translation for renamed fields (e.g. IntegrityLevel names → mandatory label SIDs).
+
         var values: [String: [String: String]] = [:]
     }
 
@@ -71,16 +65,11 @@ public enum SigmaCompiler {
 
     static let powershell = ["Microsoft-Windows-PowerShell/Operational", "PowerShellCore/Operational"]
 
-    /// Mandatory label SIDs (MS-DTYP 2.4.2.4) for Sysmon's IntegrityLevel names.
     static let integrityLevels: [String: String] = [
         "untrusted": "S-1-16-0", "low": "S-1-16-4096", "medium": "S-1-16-8192", "mediumplus": "S-1-16-8448",
         "medium plus": "S-1-16-8448", "high": "S-1-16-12288", "system": "S-1-16-16384", "protected": "S-1-16-20480",
     ]
 
-    /// Category mapping; channels and event ids follow Hayabusa's conversion of the same
-    /// SigmaHQ rules. Security-log variants are added only where the fields carry the same
-    /// values (4688 for process creation); 4657 (registry) and 5156 (network) are not used:
-    /// their paths, value names and directions are encoded differently.
     static let categories: [String: [Variant]] = [
         "process_creation": [
             sysmon([1]),
@@ -121,7 +110,6 @@ public enum SigmaCompiler {
         "ps_classic_script": [events("Windows PowerShell 800", ["Windows PowerShell"], [800])],
     ]
 
-    /// Service → channels (Hayabusa's conversion; names checked against real log file names where possible).
     static let services: [String: [String]] = [
         "security": ["Security"], "system": ["System"], "application": ["Application"],
         "sysmon": [sysmonChannel],
@@ -165,17 +153,14 @@ public enum SigmaCompiler {
         "iis-configuration": ["Microsoft-IIS-Configuration/Operational"],
     ]
 
-    // MARK: Linux (UAC cases)
-
     static func providers(_ ps: [String]) -> DQLExpr {
         ps.count == 1 ? .compare(field: CaseSchema.SystemKey.provider, op: .eq, value: ps[0])
             : .inList(field: CaseSchema.SystemKey.provider, values: ps)
     }
 
-    /// Linux services → the events of a UAC case that carry them.
     static func linuxServices(_ catalog: SigmaFieldCatalog) -> [String: Variant] {
         var auth: [DQLExpr] = [channels(["auth.log", "secure"])]
-        if catalog.has("SYSLOG_FACILITY") {   // journald entries of the auth / authpriv facilities
+        if catalog.has("SYSLOG_FACILITY") {
             auth.append(.inList(field: "SYSLOG_FACILITY", values: ["4", "10"]))
         }
         return [
@@ -192,8 +177,6 @@ public enum SigmaCompiler {
         ]
     }
 
-    /// Linux categories: process creation comes from auditd's execve records. Fields keep their
-    /// meaning where renamed; ParentImage / ParentCommandLine are not in auditd records.
     static let linuxCategories: [String: Variant] = [
         "process_creation": Variant(label: "auditd execve", base: .compare(field: "Action", op: .eq, value: "process_exec"),
                                     renames: ["Image": "exe", "CurrentDirectory": "cwd", "User": "UidName", "LogonId": "ses",
@@ -247,15 +230,13 @@ public enum SigmaCompiler {
             }
             return [Variant(label: cs.joined(separator: " | "), base: channels(cs))]
         }
-        // product: windows only — the detection itself names Channel / EventID (Hayabusa style).
+
         return [Variant(label: String(localized: "все журналы (каналы задаёт само правило)"), base: .constant(true))]
     }
 
-    // MARK: Fields
-
     enum Target: Equatable {
         case key(String)
-        /// The whole EventData (Hayabusa `Message`): substring search in any field.
+
         case anyField
         case unindexed(String)
     }
@@ -278,8 +259,6 @@ public enum SigmaCompiler {
         "Event.System.Keywords": CaseSchema.SystemKey.keywords,
     ]
 
-    /// Sigma field → stored key. System fields map to the `@…` keys; Hayabusa aliases are
-    /// resolved through their XML path (UserData leaves are stored without the wrapper element).
     static func target(_ field: String, _ aliases: [String: String]) -> Target {
         if let k = systemNames[field] { return .key(k) }
         guard let path = aliases[field]?.trimmingCharacters(in: .whitespaces) else { return .key(field) }
@@ -294,13 +273,10 @@ public enum SigmaCompiler {
         return .key(field)
     }
 
-    // MARK: Compile
-
     final class Context {
         let catalog: SigmaFieldCatalog
         let variant: Variant
-        /// Hayabusa's aliases apply to Hayabusa rules only: in SigmaHQ rules the same names
-        /// are plain EventData fields (e.g. SearchFilter, ServerName).
+
         let aliases: [String: String]
         var absent: Set<String> = []
         var renamed: Set<String> = []
@@ -311,7 +287,6 @@ public enum SigmaCompiler {
             aliases = hayabusa ? catalog.aliases : [:]
         }
 
-        /// Stored key for a rule field in this variant (nil: the field is not in the case).
         func key(_ field: String) throws -> String? {
             var name = field
             if let r = variant.renames[field] {
@@ -459,8 +434,6 @@ public enum SigmaCompiler {
         }
     }
 
-    // MARK: Searches
-
     static func compileSearch(_ s: SigmaSearch, _ ctx: Context) throws -> DQLExpr {
         switch s {
         case let .all(items):
@@ -476,7 +449,6 @@ public enum SigmaCompiler {
         }
     }
 
-    /// Keyword: case-insensitive substring of any field value.
     static func keyword(_ v: SigmaValue) throws -> DQLExpr {
         guard case let .string(text) = v else { return .constant(false) }
         var p = pieces(text)
@@ -514,7 +486,6 @@ public enum SigmaCompiler {
             throw SigmaUnsupported(reason: String(localized: "флаги i/m/s допустимы только с re"))
         }
 
-        // `Message` (whole EventData, Hayabusa): substring search over every field.
         if ctx.isAnyField(field) {
             guard mode == "contains" || mode == "eq", transforms.isEmpty, !cased else {
                 throw SigmaUnsupported(reason: String(localized: "для поля «\(field)» (вся EventData) поддерживается только contains"))
@@ -552,8 +523,7 @@ public enum SigmaCompiler {
             return preds.count == 1 ? preds[0] : (all ? .and(preds) : .or(preds))
         }
         guard let key else {
-            // The field never occurs in this case: positive matches are impossible;
-            // `field: null` (the field does not exist) is always true.
+
             return .constant(item.values.allSatisfy { $0 == .null })
         }
         var preds: [DQLExpr] = []
@@ -575,7 +545,7 @@ public enum SigmaCompiler {
     static func predicate(_ field: String, _ mode: String, _ p: [Piece], raw: String, cased: Bool, reFlags: String) throws -> DQLExpr {
         switch mode {
         case "re":
-            // Sigma regular expressions are case-sensitive unless |i.
+
             let flags = (reFlags.contains("i") ? "" : "(?-i)") + (reFlags.contains("m") ? "(?m)" : "") + (reFlags.contains("s") ? "(?s)" : "")
             do { _ = try NSRegularExpression(pattern: raw) } catch {
                 throw SigmaUnsupported(reason: String(localized: "регулярное выражение не компилируется (ICU): ") + raw)
@@ -601,7 +571,7 @@ public enum SigmaCompiler {
             case "startswith": return .compare(field: field, op: .startswith, value: s)
             case "endswith": return .compare(field: field, op: .endswith, value: s)
             default:
-                // DQL `=` treats * and ? as wildcards; a literal * / ? needs an exact regex.
+
                 if s.contains("*") || s.contains("?") {
                     return .compare(field: field, op: .matches, value: "(?s)^" + NSRegularExpression.escapedPattern(for: s) + "$")
                 }
@@ -613,8 +583,6 @@ public enum SigmaCompiler {
         }
         return .compare(field: field, op: .matches, value: "(?s)^" + (lead ? ".*" : "") + regex(p) + (trail ? ".*" : "") + "$")
     }
-
-    // MARK: Values (Sigma escaping: `\` escapes `*`, `?` and `\`; any other `\` is literal)
 
     enum Piece: Equatable {
         case lit(String)
@@ -648,7 +616,6 @@ public enum SigmaCompiler {
         return out
     }
 
-    /// The value as plain text when it has no wildcards.
     static func plain(_ p: [Piece]) -> String? {
         var s = ""
         for x in p {
@@ -658,7 +625,6 @@ public enum SigmaCompiler {
         return s
     }
 
-    /// DQL `like` pattern (nil when a literal * or ? would be read as a wildcard).
     static func like(_ p: [Piece]) -> String? {
         var s = ""
         for x in p {
@@ -685,7 +651,6 @@ public enum SigmaCompiler {
 
     static let dashes = ["-", "/", "\u{2013}", "\u{2014}", "\u{2015}"]
 
-    /// Alternatives of one value after windash / base64 / base64offset / wide.
     static func expand(_ text: String, mode: String, transforms: [String]) throws -> [[Piece]] {
         if mode == "re" || mode == "cidr" || ["gt", "gte", "lt", "lte"].contains(mode) {
             guard transforms.isEmpty else {
@@ -713,8 +678,6 @@ public enum SigmaCompiler {
         return alts
     }
 
-    /// pySigma windash: a `-` or `/` at the start of a word (regex `\B[-/]\b`) becomes each of
-    /// `-`, `/`, en dash, em dash and horizontal bar; several positions give every combination.
     static func windash(_ p: [Piece]) throws -> [[Piece]] {
         func isWord(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
         var positions: [(piece: Int, offset: Int)] = []
@@ -754,8 +717,6 @@ public enum SigmaCompiler {
         return out
     }
 
-    /// The three encodings of a byte string at offsets 0, 1, 2 inside a longer base64 text,
-    /// with the characters that depend on neighbouring bytes removed (pySigma base64offset).
     static func base64Offsets(_ raw: [UInt8]) -> [String] {
         let starts = [0, 2, 3]
         let ends: [Int?] = [nil, -3, -2]
@@ -767,10 +728,6 @@ public enum SigmaCompiler {
         }
     }
 
-    // MARK: Simplification (constants from absent fields)
-
-    /// Folds constants, flattens nested and/or, and drops repeated operands (a Hayabusa rule
-    /// that names its own Channel repeats the logsource condition).
     static func simplify(_ e: DQLExpr) -> DQLExpr {
         func unique(_ xs: [DQLExpr]) -> [DQLExpr] {
             var seen = Set<DQLExpr>()

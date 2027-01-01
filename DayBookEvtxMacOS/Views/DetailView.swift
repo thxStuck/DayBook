@@ -12,15 +12,15 @@ struct DetailView: View {
             VStack(spacing: 0) {
                 Picker("", selection: $tab) {
                     Text("Поля").tag(0)
-                    // Linux sources have no XML: the original line or the decoded binary record.
-                    if model.isLinux { Text("Запись").tag(1) } else { Text("XML").tag(1) }
-                    Text("Hex").tag(2)
+
+                    if model.isLinux || model.store.sources[d.row.source].format == "windows-artifact" { Text("Запись").tag(1) } else { Text("XML").tag(1) }
+                    if model.store.sources[d.row.source].format != "windows-artifact" { Text("Hex").tag(2) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .padding(8)
                 Divider()
-                switch tab {
+                switch model.store.sources[d.row.source].format == "windows-artifact" && tab == 2 ? 1 : tab {
                 case 0:
                     FieldsView(model: model, detail: d)
                 case 1:
@@ -51,8 +51,6 @@ struct DetailView: View {
     }
 }
 
-/// Why XML or raw bytes are not shown (yet): the record is re-read from its source file, which
-/// may be slow, moved, changed or closed to the app.
 private struct SourceStateView: View {
     let detail: EventDetail
     @State private var slow = false
@@ -102,7 +100,7 @@ private struct SourceStateView: View {
     }
 }
 
-private struct MonoTextView: View {
+struct MonoTextView: View {
     let text: String
     var body: some View {
         ScrollView([.vertical, .horizontal]) {
@@ -133,15 +131,13 @@ private struct FieldsView: View {
     }
 }
 
-/// The field list itself (also rendered directly by the snapshot runner).
 struct FieldsContent: View {
     let model: CaseModel
     let detail: EventDetail
 
     var body: some View {
         let rows = makeRows()
-        // Events have tens of fields, not thousands: a plain VStack is cheap enough
-        // and keeps text selection and layout predictable.
+
         VStack(alignment: .leading, spacing: 0) {
                 if !model.eventDetections.isEmpty {
                     header(String(localized: "Сработавшие правила (\(model.eventDetections.count))"))
@@ -151,7 +147,7 @@ struct FieldsContent: View {
                                 LevelBadge(level: r.level).frame(minWidth: 88, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(r.title).font(.callout).multilineTextAlignment(.leading)
-                                    // Author attribution (Detection Rule License 1.1).
+
                                     Text("Автор: \(r.author ?? "—") · \(r.source)").font(.caption).foregroundStyle(.secondary)
                                 }
                             }
@@ -239,8 +235,12 @@ struct FieldsContent: View {
         add(String(localized: "Время UTC"), FileTime.iso8601(e.ts))
         if e.writtenTime != e.ts { add(String(localized: "Время записи (UTC)"), FileTime.iso8601(e.writtenTime)) }
         let source = e.source < model.store.sources.count ? model.store.sources[e.source] : nil
-        if model.isLinux {
-            // Linux: no event ids or SIDs; the record number is the line (text) or the record (binary).
+        if source?.format == "windows-artifact" {
+            add(String(localized: "Артефакт"), e.channel, K.channel)
+            add(String(localized: "Парсер"), e.provider, K.provider)
+            add(String(localized: "Основание времени"), byName["ArtifactTimeBasis"] ?? "—")
+        } else if model.isLinux {
+
             let binary = ["wtmp", "btmp", "utmp", "lastlog"].contains(source?.format ?? "")
             add(String(localized: "Журнал"), e.channel, K.channel)
             add(String(localized: "Программа"), e.provider, K.provider)
@@ -269,7 +269,7 @@ struct FieldsContent: View {
         let flags = EventText.flags(e.flags)
         if !flags.isEmpty { add(String(localized: "Флаги"), flags.joined(separator: ", ")) }
         for f in detail.fields {
-            // %%NNNN parameter codes: show the meaning next to the raw code.
+
             let translated = EventDescriber.param(f.value)
             let shown = translated == f.value ? f.value : "\(translated)  (\(f.value))"
             rows.append(FieldRow(id: rows.count, title: f.key, value: shown, filterKey: f.key,

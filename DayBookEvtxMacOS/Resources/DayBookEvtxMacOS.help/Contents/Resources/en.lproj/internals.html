@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a href="index.html">Contents</a><a class="external" href="https://thxstuck.github.io/DayBook/en/">Documentation online</a></header>
+<header class="top"><a href="index.html">Contents</a></header>
 <main>
 <h1 id="how-it-works"><a name="how-it-works"></a>How it works</h1>
 <nav class="toc"><ul><li><a href="#principles">Principles</a></li><li><a href="#components">Components</a></li><li><a href="#evtx-parser">EVTX parser</a></li><li><a href="#import">Import</a></li><li><a href="#case-store">Case store</a></li><li><a href="#query-execution">Query execution</a></li><li><a href="#event-details">Event details</a></li><li><a href="#performance">Performance</a></li><li><a href="#limitations">Limitations</a></li></ul></nav>
@@ -65,16 +65,7 @@
 <h2 id="event-details"><a name="event-details"></a>Event details</h2>
 <p>The event fields come from the case and appear at once. The XML and bytes of the record are read from the source file separately, on a background thread and without holding the database lock, so a slow or unavailable file does not stall the interface. While the file is being read, the XML and Hex tabs show the state: reading, the file is not responding (over 3 seconds), not found, no access, or the file changed after import.</p>
 <h2 id="performance"><a name="performance"></a>Performance</h2>
-<p>Measured on a Mac with an Apple M5 Pro; the test set is 108 logs of a domain controller (906 MB, 632,872 events):</p>
-<table>
-<thead><tr><th>Operation</th><th>Time</th></tr></thead>
-<tbody>
-<tr><td>Import</td><td>about 13 s</td></tr>
-<tr><td>Typical queries</td><td>1–380 ms</td></tr>
-<tr><td>All 2,748 Sigma rules</td><td>about 8 s</td></tr>
-<tr><td>Import of 10 copies of the set (6.4 million events)</td><td>67 s, peak memory 2.2 GB</td></tr>
-<tr><td>Sigma rules on 6.4 million events</td><td>24.5 s</td></tr>
-</tbody></table>
+<p>Import time depends on data volume, disk speed and import options.</p>
 <h2 id="limitations"><a name="limitations"></a>Limitations</h2>
 <table>
 <thead><tr><th>Limitation</th><th>Details</th></tr></thead>

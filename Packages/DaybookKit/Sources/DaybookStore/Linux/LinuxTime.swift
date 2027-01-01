@@ -1,8 +1,6 @@
 import EvtxCore
 import Foundation
 
-/// Time stamps of Linux logs → FILETIME ticks (UTC), the unit of the case. Parsers work on the
-/// line's UTF-8 bytes; `wall` values are local clock readings stored as if they were UTC.
 enum LinuxTime {
     static let monthNames: [String: Int] = ["jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
                                             "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12]
@@ -13,7 +11,6 @@ enum LinuxTime {
         return FileTime.fromUnixSeconds(secs) + fraction
     }
 
-    /// `2026-09-27T01:31:03.541699+03:00`, `…Z`, `…+0300`, `2026-09-27 01:31:03` (no zone: offset nil).
     static func iso(_ b: UnsafeBufferPointer<UInt8>, _ start: Int = 0, requireT: Bool = false) -> (wall: Int64, offset: Int?, end: Int)? {
         var i = start
         func num(_ n: Int) -> Int? {
@@ -33,12 +30,12 @@ enum LinuxTime {
             return true
         }
         guard let y = num(4), take(45), let mo = num(2), take(45), let d = num(2) else { return nil }
-        guard i < b.count, b[i] == 84 || (b[i] == 32 && !requireT) else { return nil }   // 'T' or ' '
+        guard i < b.count, b[i] == 84 || (b[i] == 32 && !requireT) else { return nil }
         i += 1
         guard let h = num(2), take(58), let mi = num(2), take(58), let s = num(2) else { return nil }
         guard (1...12).contains(mo), (1...31).contains(d), h < 24, mi < 60, s < 61 else { return nil }
         var frac: Int64 = 0
-        if i < b.count, b[i] == 46 || b[i] == 44 {   // '.' or ','
+        if i < b.count, b[i] == 46 || b[i] == 44 {
             i += 1
             var digits = 0
             while i < b.count, b[i] >= 48, b[i] <= 57 {
@@ -51,10 +48,10 @@ enum LinuxTime {
         }
         var offset: Int?
         if i < b.count {
-            if b[i] == 90 {   // 'Z'
+            if b[i] == 90 {
                 offset = 0
                 i += 1
-            } else if b[i] == 43 || b[i] == 45 {   // '+' / '-'
+            } else if b[i] == 43 || b[i] == 45 {
                 let sign = b[i] == 45 ? -1 : 1
                 let save = i
                 i += 1
@@ -69,7 +66,6 @@ enum LinuxTime {
         return (ticks(year: y, month: mo, day: d, hour: h, minute: mi, second: min(s, 59), fraction: frac), offset, i)
     }
 
-    /// Classic syslog `Sep 27 01:31:03` (day may be space-padded). No year and no zone.
     static func bsd(_ b: UnsafeBufferPointer<UInt8>, _ start: Int = 0)
         -> (month: Int, day: Int, hour: Int, minute: Int, second: Int, fraction: Int64, end: Int)? {
         var i = start
@@ -107,14 +103,12 @@ enum LinuxTime {
     }
 }
 
-/// Converts local wall-clock ticks of one zone to UTC; the offset is cached per local hour.
 final class ZoneConverter {
     let zone: TimeZone
     private var cache: [Int64: Int] = [:]
 
     init(zone: TimeZone) { self.zone = zone }
 
-    /// Seconds east of UTC in effect at local time `wall`.
     func offset(wall: Int64) -> Int {
         let hour = (wall - FileTime.unixEpochTicks) / (3600 * FileTime.ticksPerSecond)
         if let o = cache[hour] { return o }
@@ -128,9 +122,6 @@ final class ZoneConverter {
     func utc(wall: Int64) -> Int64 { wall - Int64(offset(wall: wall)) * FileTime.ticksPerSecond }
 }
 
-/// Year of classic syslog lines. Logs are written in time order, so a jump from a late month to an
-/// early one (Dec → Jan) starts the next year. The newest line belongs to the year of the file's last
-/// modification, or the year before when its date would lie after that time.
 enum YearInference {
     static func lastYear(month: Int, day: Int, reference: Date, zone: TimeZone) -> Int {
         var cal = Calendar(identifier: .gregorian)
@@ -141,12 +132,8 @@ enum YearInference {
     }
 }
 
-/// A time stamp at the start of a log line in any of the usual layouts.
 enum StampScanner {
-    /// Looks for a time stamp at `start`: ISO (`2026-09-27[T ]01:31:03[.123][Z|+03:00]`, also with
-    /// `/` and `YYMMDD`), Apache/nginx `[01/Oct/2026:00:02:15 +0300]`, PHP `[27-Sep-2026 01:32:40]`,
-    /// Apache error `[Wed Oct 01 00:02:15.123 2026]`, classic `Sep 27 01:31:03`, Unix epoch
-    /// `1790836506.761`. A leading `[` is skipped and its `]` consumed.
+
     static func scan(_ b: UnsafeBufferPointer<UInt8>, _ start: Int = 0) -> (stamp: SyslogLine.Stamp, end: Int)? {
         var i = start
         var bracket = false
@@ -202,7 +189,6 @@ enum StampScanner {
         return (h, m, min(s, 59), frac)
     }
 
-    /// ` +0300` / ` -05:00` / ` UTC` / ` GMT` after a time.
     private static func zone(_ b: UnsafeBufferPointer<UInt8>, _ i: inout Int) -> Int? {
         var j = i
         if j < b.count, b[j] == 32 { j += 1 }
@@ -217,7 +203,7 @@ enum StampScanner {
             return sign * (hh * 3600 + mm * 60)
         }
         if j + 3 <= b.count, (b[j] == 85 && b[j + 1] == 84 && b[j + 2] == 67) || (b[j] == 71 && b[j + 1] == 77 && b[j + 2] == 84) {
-            if j + 3 == b.count || !(b[j + 3] >= 65 && b[j + 3] <= 122) { i = j + 3; return 0 }   // "UTC" / "GMT"
+            if j + 3 == b.count || !(b[j + 3] >= 65 && b[j + 3] <= 122) { i = j + 3; return 0 }
         }
         return nil
     }
@@ -230,7 +216,6 @@ enum StampScanner {
         return m
     }
 
-    /// `2026/10/01 01:21:10` (nginx error log).
     private static func slashDate(_ b: UnsafeBufferPointer<UInt8>, _ start: Int) -> (wall: Int64, offset: Int?, end: Int)? {
         var i = start
         guard let y = digits(b, &i, 4), i < b.count, b[i] == 47 else { return nil }
@@ -244,7 +229,6 @@ enum StampScanner {
         return (LinuxTime.ticks(year: y, month: mo, day: d, hour: t.h, minute: t.m, second: t.s, fraction: t.frac), off, i)
     }
 
-    /// `01/Oct/2026:00:02:15 +0300` (access logs) and `27-Sep-2026 01:32:40` (PHP).
     private static func monthNameDate(_ b: UnsafeBufferPointer<UInt8>, _ start: Int) -> (wall: Int64, offset: Int?, end: Int)? {
         var i = start
         guard let d = digits(b, &i, 2), i < b.count, b[i] == 47 || b[i] == 45 else { return nil }
@@ -259,7 +243,6 @@ enum StampScanner {
         return (LinuxTime.ticks(year: y, month: mo, day: d, hour: t.h, minute: t.m, second: t.s, fraction: t.frac), off, i)
     }
 
-    /// `Wed Oct 01 00:02:15.123456 2026` (Apache error log, ctime).
     private static func dayNameDate(_ b: UnsafeBufferPointer<UInt8>, _ start: Int) -> (wall: Int64, end: Int)? {
         var i = start
         guard i + 4 <= b.count, b[i + 3] == 32 else { return nil }
@@ -279,7 +262,6 @@ enum StampScanner {
         return (LinuxTime.ticks(year: y, month: mo, day: d, hour: t.h, minute: t.m, second: t.s, fraction: t.frac), i)
     }
 
-    /// `260926 22:45:37` (MariaDB / MySQL general log: YYMMDD).
     private static func shortDate(_ b: UnsafeBufferPointer<UInt8>, _ start: Int) -> (wall: Int64, end: Int)? {
         var i = start
         guard let yy = digits(b, &i, 2), let mo = digits(b, &i, 2), let d = digits(b, &i, 2), i < b.count, b[i] == 32 else { return nil }
@@ -289,7 +271,6 @@ enum StampScanner {
         return (LinuxTime.ticks(year: 2000 + yy, month: mo, day: d, hour: t.h, minute: t.m, second: t.s, fraction: t.frac), i)
     }
 
-    /// `1790836506.761` / `1790836506` (2001…2100) followed by a space or tab.
     private static func epoch(_ b: UnsafeBufferPointer<UInt8>, _ start: Int) -> (ticks: Int64, end: Int)? {
         var i = start
         guard let s = digits(b, &i, 10), (978_307_200...4_102_444_800).contains(s) else { return nil }

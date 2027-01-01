@@ -2,8 +2,7 @@ import EvtxCore
 import Foundation
 
 extension CaseStore {
-    /// Re-reads a line (text logs) or a record (wtmp, lastlog) of a non-EVTX source. The line must
-    /// start at the stored offset and be the stored line number, else the file changed after import.
+
     func readTextRecord(_ detail: EventDetail, at offset: Int) -> EventDetail {
         var d = detail
         let info = sources[detail.row.source]
@@ -67,7 +66,7 @@ extension CaseStore {
                 d.sourceState = .recordMismatch
                 return d
             }
-            // The whole record: multi-line formats (an audit event, an apt run) span several lines.
+
             var record: TextRecord?
             if let format = info.format.flatMap(TextFormats.named) {
                 LinuxText.forEachRecord(data, in: offset..<data.count, firstNumber: lineNumber, format: format) { r in
@@ -88,8 +87,6 @@ extension CaseStore {
         return d
     }
 
-    /// Control characters other than tab and line feed as their visible symbols (auditd separates
-    /// the interpreted values with 0x1D, ␝); the Hex view keeps the bytes.
     static func visibleControls(_ s: String) -> String {
         guard s.unicodeScalars.contains(where: { $0.value < 0x20 && $0 != "\n" && $0 != "\t" }) else { return s }
         var out = String.UnicodeScalarView()
@@ -99,7 +96,6 @@ extension CaseStore {
         return String(out)
     }
 
-    /// Unpacked content of a source, cached for the last few files.
     private func textContent(_ id: Int, path: String, state: inout SourceRecordState) -> Data? {
         if let hit = fileLock.withLock({ textFiles.first { $0.id == id }?.data }) { return hit }
         let url = URL(fileURLWithPath: path)

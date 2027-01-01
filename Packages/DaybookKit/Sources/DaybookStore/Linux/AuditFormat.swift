@@ -1,11 +1,6 @@
 import EvtxCore
 import Foundation
 
-/// Linux audit log (`/var/log/audit/audit.log`): the records of one event share `msg=audit(time:serial)`
-/// and are written one after another; they become one event with the fields of all records.
-/// Values hex-encoded by auditd are decoded, the interpreted part after 0x1D (`AUID="alice"`) becomes
-/// `AuidName` and so on. EXECVE arguments stay `a0`, `a1`, …; the raw syscall arguments of SYSCALL
-/// are `syscall_a0` … `syscall_a3`.
 struct AuditFormat: TextLogFormat {
     var name: String { "audit" }
 
@@ -17,7 +12,7 @@ struct AuditFormat: TextLogFormat {
 
     static func auditId(_ line: String) -> Substring? {
         let s = Substring(line)
-        guard let a = Bytes.find("msg=audit(", in: s), let b = s.utf8[a.upperBound...].firstIndex(of: 41) else { return nil }   // ')'
+        guard let a = Bytes.find("msg=audit(", in: s), let b = s.utf8[a.upperBound...].firstIndex(of: 41) else { return nil }
         return s[a.upperBound..<b]
     }
 
@@ -33,7 +28,6 @@ struct AuditFormat: TextLogFormat {
         return (Self.auditId(line).flatMap(Self.time).map { .iso(wall: $0, offset: 0) }, host)
     }
 
-    /// `1790836506.761:108021` → FILETIME (UTC).
     static func time(_ id: Substring) -> Int64? {
         let t = id.split(separator: ":").first ?? id
         let parts = t.split(separator: ".")
@@ -70,7 +64,6 @@ struct AuditFormat: TextLogFormat {
         "ANOM_LOGIN_SESSIONS": 2102, "ANOM_LOGIN_ACCT": 2103, "ANOM_LOGIN_LOCATION": 2104,
     ]
 
-    /// Fields whose unquoted value auditd writes hex-encoded (it contains spaces, quotes or control bytes).
     static let encodable: Set<String> = ["name", "cwd", "comm", "exe", "acct", "path", "proctitle", "data", "cmd",
                                          "new_name", "old_name", "ocomm", "key", "root_dir", "watch", "vm", "new-name", "old-name"]
 
@@ -104,7 +97,6 @@ struct AuditFormat: TextLogFormat {
         return bytes
     }
 
-    /// `key=value key="value" key='value'` → pairs (quotes removed, `quoted` tells whether there were).
     static func pairs(_ s: Substring) -> [(key: Substring, value: Substring, quoted: Bool)] {
         var out: [(Substring, Substring, Bool)] = []
         let u = s.utf8
@@ -114,7 +106,7 @@ struct AuditFormat: TextLogFormat {
             while i < end, u[i] == 32 { i = u.index(after: i) }
             guard i < end else { break }
             var j = i
-            while j < end, u[j] != 61, u[j] != 32 { j = u.index(after: j) }   // '=' / ' '
+            while j < end, u[j] != 61, u[j] != 32 { j = u.index(after: j) }
             guard j < end, u[j] == 61 else { i = j; continue }
             let key = s[i..<j]
             var v = u.index(after: j)
@@ -135,7 +127,6 @@ struct AuditFormat: TextLogFormat {
         return out
     }
 
-    // swiftlint:disable:next function_body_length cyclomatic_complexity
     func parse(_ record: TextRecord, plan: LinuxSourcePlan) -> ParsedRecord {
         let (stamp, node) = stamp(record)
         var f = LinuxFields(host: node.map(String.init) ?? plan.host)
@@ -143,7 +134,7 @@ struct AuditFormat: TextLogFormat {
         var raw: [(String, String)] = []
         var interpreted: [String: String] = [:]
         var argv: [(Int, String)] = []
-        var pieces: [Int: [(Int, [UInt8])]] = [:]   // long arguments: a1_len=… a1[0]=… a1[1]=…
+        var pieces: [Int: [(Int, [UInt8])]] = [:]
         var msgText: String?
         var proctitle: String?
         var firstBody: Substring?
@@ -167,7 +158,7 @@ struct AuditFormat: TextLogFormat {
                 var key = String(p.key)
                 var value = String(p.value)
                 if key == "msg" {
-                    // User-space records: `msg='op=… acct=… exe=… res=…'`, values decoded.
+
                     var decoded: [String] = []
                     for q in Self.pairs(p.value) {
                         let k = String(q.key)
@@ -188,7 +179,7 @@ struct AuditFormat: TextLogFormat {
                 } else if typeName == "EXECVE", key.hasPrefix("a"), let n = Int(key.dropFirst()) {
                     value = !p.quoted ? Self.decodeHex(p.value, nulAsSpace: false) ?? value : value
                     argv.append((n, value))
-                    // a0…a9 stay separate fields (rules query them); the whole command is in CommandLine.
+
                     if n >= Self.separateArguments { continue }
                 } else if typeName == "SYSCALL", ["a0", "a1", "a2", "a3"].contains(key) {
                     key = "syscall_" + key
@@ -209,7 +200,7 @@ struct AuditFormat: TextLogFormat {
         }
         let first = types.first ?? ""
         let field = { (name: String) in raw.first { $0.0 == name }?.1 }
-        // EXECVE arguments, or the command sudo logged (USER_CMD cmd=…).
+
         let commandLine = argv.isEmpty ? field("cmd") : argv.sorted { $0.0 < $1.0 }.map { Self.shellQuote($0.1) }.joined(separator: " ")
         let result = field("res") ?? field("success")
         let ok = result.map { ["success", "yes"].contains($0) }
@@ -259,7 +250,6 @@ struct AuditFormat: TextLogFormat {
         return nil
     }
 
-    /// An argument as a shell would need it typed.
     static func shellQuote(_ s: String) -> String {
         guard !s.isEmpty else { return "''" }
         let plain = s.allSatisfy { $0.isLetter || $0.isNumber || "-_./=:,@%+".contains($0) }

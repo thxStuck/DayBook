@@ -1,8 +1,6 @@
 import Foundation
 import zlib
 
-/// Minimal ZIP writer: deflated entries streamed with a data descriptor (sizes and CRC after
-/// the data), as used by .xlsx. No ZIP64 — callers keep entries below 4 GB.
 final class ZipWriter {
     private let out: FileHandle
     private var offset: UInt64 = 0
@@ -25,14 +23,13 @@ final class ZipWriter {
     private static func le16(_ v: UInt16) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
     private static func le32(_ v: UInt32) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
 
-    /// Streams one entry: `body` receives a function that appends uncompressed bytes.
     func entry(_ name: String, _ body: (_ append: (Data) throws -> Void) throws -> Void) throws {
         let nameBytes = Data(name.utf8)
         let start = offset
-        // Local header: version 20, flag 0x0808 (data descriptor + UTF-8 name), deflate.
+
         var local = Self.le32(0x0403_4b50) + Self.le16(20) + Self.le16(0x0808) + Self.le16(8)
-        local += Self.le16(0) + Self.le16(0x21)            // time 00:00, date 1980-01-01
-        local += Self.le32(0) + Self.le32(0) + Self.le32(0) // crc and sizes follow the data
+        local += Self.le16(0) + Self.le16(0x21)
+        local += Self.le32(0) + Self.le32(0) + Self.le32(0)
         local += Self.le16(UInt16(nameBytes.count)) + Self.le16(0) + nameBytes
         try write(local)
 
@@ -93,18 +90,15 @@ final class ZipWriter {
     }
 }
 
-/// Writes .xlsx workbooks: text cells are inline strings (never formulas), numbers are numbers.
 enum XLSX {
-    static let maxRows = 1_048_575          // Excel: 1 048 576 rows including the header
-    static let maxCell = 32_767             // Excel: characters per cell
+    static let maxRows = 1_048_575
+    static let maxCell = 32_767
 
     enum Cell {
         case text(String)
         case number(Int64)
     }
 
-    /// XML text. Control characters become OOXML's `_xHHHH_`; an underscore that would start
-    /// such a sequence in the original text is itself escaped as `_x005F_` (ECMA-376 §22.4.2.4).
     static func xml(_ s: String) -> String {
         let u = Array(s.unicodeScalars)
         func isHex(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) || ("a"..."f").contains(c) || ("A"..."F").contains(c) }
@@ -185,7 +179,6 @@ enum XLSX {
         """
     }
 
-    /// Style 0: normal; style 1: bold header.
     static let styles = """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">\
@@ -206,7 +199,6 @@ enum XLSX {
         return s
     }
 
-    /// One row; returns the number of cells that had to be shortened to Excel's limit.
     static func row(_ index: Int, _ cells: [Cell], bold: Bool = false, into out: inout String) -> Int {
         var truncated = 0
         out += "<row r=\"\(index)\">"

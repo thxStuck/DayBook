@@ -3,12 +3,6 @@ import DaybookStore
 import EvtxCore
 import Foundation
 
-// evtxdump — diagnostics and differential-testing tool for EvtxCore.
-//   evtxdump stats <file|dir>...           per-file health and parse statistics
-//   evtxdump carve <file|dir>...           slack-space recovery statistics
-//   evtxdump xml <file> [--limit N] [--jsonl]
-//   evtxdump json <file> [--limit N]
-
 let usage = """
 usage: evtxdump stats|carve <file|dir>...
        evtxdump xml <file> [--limit N] [--jsonl]
@@ -117,9 +111,11 @@ func stats(_ paths: [String]) {
         totalStaleChunks += beyondStale
         _ = summaries[fi]
     }
-    print(String(format: "TOTAL files=%d bytes=%d records=%d parseErrors=%d missingTemplate=%d invalidText=%d timeSkew=%d beyondHeaderChunks(new)=%d stale=%d time=%.3fs (%.0f MB/s)",
-                 files.count, totalBytes, total.records, total.parseErrors, total.missing, total.invalidText,
-                 total.timeSkew, totalBeyondChunks, totalStaleChunks, elapsed, Double(totalBytes) / elapsed / 1e6))
+
+    print("TOTAL files=\(files.count) bytes=\(totalBytes) records=\(total.records) parseErrors=\(total.parseErrors) "
+        + "missingTemplate=\(total.missing) invalidText=\(total.invalidText) timeSkew=\(total.timeSkew) "
+        + "beyondHeaderChunks(new)=\(totalBeyondChunks) stale=\(totalStaleChunks) "
+        + String(format: "time=%.3fs (%.0f MB/s)", elapsed, Double(totalBytes) / elapsed / 1e6))
 }
 
 func carve(_ paths: [String]) {
@@ -127,7 +123,7 @@ func carve(_ paths: [String]) {
     let t0 = Date()
     let library = TemplateLibrary()
     let jobs = files.indices.flatMap { f in (0..<files[f].physicalChunkCount).map { (f, $0) } }
-    // Pass 1: live records (collect ids, compile templates into the library).
+
     let liveIds = parallelMap(jobs.count) { j -> [UInt64] in
         let chunk = EvtxChunk(file: files[jobs[j].0], index: jobs[j].1)
         let recs = chunk.records()
@@ -137,7 +133,7 @@ func carve(_ paths: [String]) {
     }
     var live = [Int: Set<UInt64>]()
     for (j, ids) in liveIds.enumerated() { live[jobs[j].0, default: []].formUnion(ids) }
-    // Pass 2: carve slack.
+
     struct CarveStat: Sendable { var found = 0, parsed = 0, foreign = 0, missing = 0, errors = 0; var ids: [UInt64] = [] }
     let carved = parallelMap(jobs.count) { j -> CarveStat in
         let chunk = EvtxChunk(file: files[jobs[j].0], index: jobs[j].1, library: library)
@@ -212,7 +208,7 @@ func ingest(_ args: [String]) {
     guard paths.count >= 2 else { fail("usage: evtxdump ingest <case.daybook> <file|dir>... [--windows|--linux] [--no-merge] [--no-carve] [--no-hash]") }
     let inputs = paths.dropFirst().map { URL(fileURLWithPath: $0) }
     let caseURL = URL(fileURLWithPath: paths[0])
-    // Without a flag: Linux when the folders hold an extracted UAC collection and no EVTX files.
+
     let linux = args.contains("--linux") || (!args.contains("--windows") && findEvtxFiles(inputs).isEmpty
                                              && !UacCollection.find(in: inputs).isEmpty)
     let t0 = Date()
@@ -243,7 +239,6 @@ func ingest(_ args: [String]) {
     }
 }
 
-/// evtxdump query <case.daybook> [key=value | key!=value]... [--facet key]
 func query(_ args: [String]) {
     guard let path = args.first else { fail("usage: evtxdump query <case.daybook> [key=value|key!=value]... [--facet key]") }
     do {
@@ -291,13 +286,12 @@ func query(_ args: [String]) {
     }
 }
 
-/// evtxdump dql <case.daybook> "<query>" — runs a DQL query (times in UTC).
 func dql(_ args: [String]) {
     guard args.count >= 2 else { fail("usage: evtxdump dql <case.daybook> \"<query>\"") }
     do {
         let store = try CaseStore(url: URL(fileURLWithPath: args[0]))
         let engine = DQLEngine(store: store) { text in
-            // Minimal UTC parser for the CLI: "YYYY-MM-DD[ HH:MM[:SS]]".
+
             let parts = text.split(whereSeparator: { $0 == " " || $0 == "T" })
             let d = parts.first?.split(separator: "-").compactMap { Int64($0) } ?? []
             guard d.count == 3 else { return nil }
@@ -330,7 +324,6 @@ func dql(_ args: [String]) {
     }
 }
 
-/// evtxdump entities <case.daybook> [--rebuild]
 func entities(_ args: [String]) {
     guard let path = args.first else { fail("usage: evtxdump entities <case.daybook> [--rebuild]") }
     let url = URL(fileURLWithPath: path)
@@ -354,7 +347,6 @@ func entities(_ args: [String]) {
     }
 }
 
-/// evtxdump sessions|processes <case.daybook>
 func analysis(_ cmd: String, _ args: [String]) {
     guard let path = args.first else { fail("usage: evtxdump \(cmd) <case.daybook>") }
     do {
@@ -386,15 +378,15 @@ func analysis(_ cmd: String, _ args: [String]) {
     }
 }
 
-/// evtxdump sigma <case.daybook> --pack rules.json [--dir rules/] [--compile-only] [--rule <id|path part>] [--top N]
 func sigma(_ args: [String]) {
     guard let path = args.first, let packIdx = args.firstIndex(of: "--pack"), packIdx + 1 < args.count else {
-        fail("usage: evtxdump sigma <case.daybook> --pack rules.json [--dir <folder>] [--compile-only] [--rule <id|path>] [--top N]")
+        fail("usage: evtxdump sigma <case.daybook> --pack rules.json [--dir <folder>] [--no-builtin] [--compile-only] [--rule <id|path>] [--top N]")
     }
     func opt(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
     do {
         let t0 = Date()
         var set = try SigmaRuleSet.pack(Data(contentsOf: URL(fileURLWithPath: args[packIdx + 1])))
+        if !args.contains("--no-builtin") { set.merge(BuiltinRules.ruleSet()) }
         if let dir = opt("--dir") { set.merge(.folder(URL(fileURLWithPath: dir), name: "custom")) }
         print(String(format: "loaded %d rules (%d failed to load, %d aliases) in %.2fs", set.rules.count, set.failures.count,
                      set.aliases.count, Date().timeIntervalSince(t0)))
@@ -456,7 +448,6 @@ func sigma(_ args: [String]) {
     }
 }
 
-/// evtxdump export <case.daybook> <out.csv|.jsonl|.xlsx> [DQL] [--fields a,b]
 func exportCmd(_ args: [String]) {
     guard args.count >= 2 else { fail("usage: evtxdump export <case.daybook> <out.csv|out.jsonl|out.xlsx> [DQL] [--fields a,b]") }
     let out = URL(fileURLWithPath: args[1])
@@ -482,7 +473,6 @@ final class Locked<T>: @unchecked Sendable {
     func swap(_ v: T) -> T { lock.lock(); defer { lock.unlock() }; let old = value; value = v; return old }
 }
 
-/// evtxdump pack-rules <sigma_all_rules.zip> <tag> [hayabusa.zip <commit>] <out.json> [--sigma-published T] [--hayabusa-published T]
 func packRules(_ all: [String]) {
     var args = all
     func option(_ name: String) -> String? {

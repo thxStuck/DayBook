@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../shared/style.css">
 </head>
 <body>
-<header class="top"><a href="index.html">Содержание</a><a class="external" href="https://thxstuck.github.io/DayBook/ru/">Документация на сайте</a></header>
+<header class="top"><a href="index.html">Содержание</a></header>
 <main>
 <h1 id="хосты-пользователи-ip-сеансы-и-процессы"><a name="хосты-пользователи-ip-сеансы-и-процессы"></a>Хосты, пользователи, IP, сеансы и процессы</h1>
 <nav class="toc"><ul><li><a href="#реестр-сущностей">Реестр сущностей</a></li><li class="sub"><a href="#откуда-берутся-сущности">Откуда берутся сущности</a></li><li class="sub"><a href="#нормализация">Нормализация</a></li><li class="sub"><a href="#таблица-и-карточка">Таблица и карточка</a></li><li><a href="#сеансы-входа">Сеансы входа</a></li><li class="sub"><a href="#как-строится-сеанс">Как строится сеанс</a></li><li class="sub"><a href="#таблица">Таблица</a></li><li><a href="#rdp">RDP</a></li><li><a href="#дерево-процессов">Дерево процессов</a></li><li class="sub"><a href="#sysmon">Sysmon</a></li><li class="sub"><a href="#security-4688">Security 4688</a></li><li class="sub"><a href="#таблица">Таблица</a></li></ul></nav>
@@ -34,7 +34,7 @@
 <p>Особые случаи: в RDP-событии RCM 1149 <code>Param1</code> и <code>Param2</code> — пользователь, <code>Param3</code> — IP; событие EventLog 6011 (переименование компьютера) добавляет прежнее имя хоста в его «другие написания».</p>
 <h3 id="нормализация"><a name="нормализация"></a>Нормализация</h3>
 <ul>
-<li><strong>Хосты.</strong> Ведущие <code>\\</code> снимаются; значения <code>-</code>, <code>LOCALHOST</code>, <code>LOCAL</code>, <code>UNKNOWN</code>, <code>N/A</code> и IP-адреса отбрасываются; хвостовой <code>$</code> снимается; от полного имени (FQDN) берётся первая метка, имя приводится к верхнему регистру. <code>DC01.corp.local</code>, <code>dc01</code> и <code>DC01$</code> — один хост.</li>
+<li><strong>Хосты.</strong> Ведущие <code>\\</code> снимаются; значения <code>-</code>, <code>LOCALHOST</code>, <code>LOCAL</code>, <code>UNKNOWN</code>, <code>N/A</code> и IP-адреса отбрасываются; хвостовой <code>$</code> снимается; от полного имени (FQDN) берётся первая метка, имя приводится к верхнему регистру. <code>LABDC.example.test</code>, <code>labdc</code> и <code>LABDC$</code> — один хост.</li>
 <li><strong>Пользователи.</strong> Формы <code>ДОМЕН\имя</code> и <code>имя@домен</code> разбираются. <code>NAME$</code> в поле пользователя — это учётная запись компьютера: он становится хостом с ролью «уч. запись компьютера». Пользователь определяется по SID, если он известен; иначе по <code>ДОМЕН\имя</code>. Запись без домена присоединяется к единственному варианту с доменом.</li>
 <li><strong>IP-адреса.</strong> Каноническая форма; префикс <code>::ffff:</code> снимается; <code>127.0.0.0/8</code>, <code>::1</code>, <code>0.0.0.0</code> и <code>::</code> отбрасываются.</li>
 <li><strong>Встроенные учётные записи</strong> (SYSTEM, LOCAL SERVICE, NETWORK SERVICE, DWM-&#42;, UMFD-&#42;, учётки NT SERVICE, BUILTIN и т. п.) помечаются шестерёнкой. В разделе «Пользователи» их можно скрыть переключателем.</li>

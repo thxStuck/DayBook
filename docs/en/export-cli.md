@@ -56,7 +56,7 @@ not exported. All event data is in the `EventData` column.
 
 On the Detections screen the matched rules can be saved as CSV — plain or for Excel (with the same
 formula protection). Columns: `Level`, `Rule`, `Events`, `Hosts`, first and last match in the chosen
-zone and in UTC, `Author`, `RuleSet` (SigmaHQ, Hayabusa or your folder), `RulePath`, `RuleID`,
+zone and in UTC, `Author`, `RuleSet` (SigmaHQ, Hayabusa, DayBook or your folder), `RulePath`, `RuleID`,
 `Status`, `Tags` (including MITRE ATT&CK techniques), `References`, `License` and `DQL` — the query
 the rule became.
 
@@ -73,7 +73,7 @@ same core as the app.
 | `entities` | `<case> [--rebuild]` | Show or rebuild the registry of hosts, users and IPs |
 | `sessions` | `<case>` | Logon and RDP sessions |
 | `processes` | `<case>` | Process trees |
-| `sigma` | `<case> --pack rules.json [--dir folder] [--rule id\|path] [--compile-only] [--verify] [--top N]` | Run Sigma rules. Results are written to the case |
+| `sigma` | `<case> --pack rules.json [--dir folder] [--no-builtin] [--rule id\|path] [--compile-only] [--verify] [--top N]` | Run Sigma rules. DayBook's built-in rules (AD CS) are added to the pack unless `--no-builtin` is given. Results are written to the case |
 | `export` | `<case> <out.csv\|out.jsonl\|out.xlsx> ["DQL"] [--fields a,b]` | Export; the format comes from the extension |
 | `stats` | `<files/folders>…` | State of files and chunks without creating a case |
 | `carve` | `<files/folders>…` | Slack recovery statistics |

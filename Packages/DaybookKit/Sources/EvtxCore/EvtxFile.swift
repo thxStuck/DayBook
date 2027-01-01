@@ -12,7 +12,7 @@ public struct EvtxFileHeader: Sendable {
     public let chunkCount: UInt16
     public let flags: UInt32
     public let checksum: UInt32
-    /// CRC32 of the first 120 bytes matches `checksum`.
+
     public let checksumValid: Bool
 
     public var isDirty: Bool { flags & 0x1 != 0 }
@@ -42,9 +42,6 @@ public struct EvtxFileHeader: Sendable {
     }
 }
 
-/// An opened `.evtx` file. Chunks are enumerated by physical file size, never by the
-/// header's chunk counter: on live-collected (dirty) logs that counter is stale and the
-/// chunks past it hold the newest events.
 public final class EvtxFile: @unchecked Sendable {
     public static let chunkSize = 65_536
 
@@ -53,12 +50,14 @@ public final class EvtxFile: @unchecked Sendable {
     public let header: EvtxFileHeader
     public let dataOffset: Int
     public let physicalChunkCount: Int
-    /// Bytes after the last whole chunk (a truncated copy, typically).
+
     public let trailingBytes: Int
 
     public init(url: URL) throws {
         self.url = url
         mapped = try MappedFile(url: url)
+        if mapped.size == 0 { throw EvtxError.empty }
+        if mapped.size < 128 { throw EvtxError.tooShort(size: mapped.size) }
         header = try EvtxFileHeader(mapped.bytes)
         let block = Int(header.headerBlockSize)
         dataOffset = (block >= 128 && block <= mapped.size) ? block : 4096
@@ -73,7 +72,6 @@ public final class EvtxFile: @unchecked Sendable {
         mapped.slice(dataOffset + index * Self.chunkSize, Self.chunkSize)
     }
 
-    /// Cheap check used when scanning folders: does the file start with the EVTX signature?
     public static func looksLikeEvtx(_ url: URL) -> Bool {
         guard let h = FileHandle(forReadingAtPath: url.path) else { return false }
         defer { try? h.close() }

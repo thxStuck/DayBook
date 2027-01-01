@@ -1,0 +1,4 @@
+interface:
+  display_name: "DayBook"
+  short_description: "Analyze a DayBook case and show evidence in its window"
+  default_prompt: "Use $daybook to summarize the current DayBook selection and cite supporting event IDs."

@@ -26,6 +26,13 @@ struct DayBookApp: App {
                     .keyboardShortcut("w", modifiers: [.command, .shift])
                     .disabled(app.caseModel == nil)
             }
+            CommandMenu("AI Agents") {
+                Button("Доступ к текущему кейсу…") { app.caseModel?.agent.presented = true }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                    .disabled(app.caseModel == nil)
+                Button("Отключить доступ") { app.caseModel?.agent.stop() }
+                    .disabled(app.caseModel?.agent.enabled != true)
+            }
             CommandMenu("Событие") {
                 Button("Закладка") { app.caseModel?.toggleBookmarkOnSelection() }
                     .keyboardShortcut("b")
