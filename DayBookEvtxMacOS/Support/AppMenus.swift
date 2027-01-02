@@ -28,8 +28,11 @@ enum AboutPanel {
         }
         add(String(localized: "Анализ журналов Windows (.evtx) и сборов Linux (UAC) на macOS: поиск на языке DQL, таймлайн, хосты и пользователи, сеансы входа, деревья процессов и Sigma-детекты.") + "\n\n")
         add(String(localized: "Документация"), link: AppLinks.docs.appendingPathComponent("index.html"))
+        add("\n")
+        add("MIT + NO CLAUDE (MITNC-1.0)", link: Bundle.main.url(forResource: "LICENSE", withExtension: nil))
         add("\n\n")
-        add(String(localized: "Сторонние компоненты") + "\n", font: bold)
+        add(String(localized: "Сторонние компоненты") + "\n", font: bold,
+            link: Bundle.main.url(forResource: "THIRD-PARTY-NOTICES", withExtension: "txt"))
         add(String(localized: "Правила Sigma: SigmaHQ и Hayabusa — Detection Rule License 1.1. Автор каждого правила показывается рядом с каждым срабатыванием.") + "\n")
         add(String(localized: "Yams — лицензия MIT.") + "\n\n")
         add(String(localized: "Исходные журналы открываются только на чтение и никогда не изменяются."))

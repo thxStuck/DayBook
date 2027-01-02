@@ -11,6 +11,10 @@
 		DB0000000000000000000003  = {isa = PBXBuildFile; productRef = DB0000000000000000000103 ; };
 		DB0000000000000000000004  = {isa = PBXBuildFile; productRef = DB0000000000000000000104 ; };
 
+		DB0000000000000000000005  = {isa = PBXBuildFile; fileRef = DB0000000000000000000011; };
+		DB0000000000000000000006  = {isa = PBXBuildFile; fileRef = DB0000000000000000000012; };
+		DB0000000000000000000011  = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		DB0000000000000000000012  = {isa = PBXFileReference; lastKnownFileType = text; path = "THIRD-PARTY-NOTICES.txt"; sourceTree = "<group>"; };
 		DB0000000000000000000010  = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DayBookEvtxMacOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 
 		DB0000000000000000000020  = {
@@ -35,6 +39,8 @@
 			isa = PBXGroup;
 			children = (
 				DB0000000000000000000020 ,
+				DB0000000000000000000011 ,
+				DB0000000000000000000012 ,
 				DB0000000000000000000041 ,
 			);
 			sourceTree = "<group>";
@@ -113,6 +119,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DB0000000000000000000005 ,
+				DB0000000000000000000006 ,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -185,7 +193,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = DayBookEvtxMacOS;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_FILE = "DayBookEvtxMacOS-Info.plist";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 DayBook. All rights reserved.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 DayBook · MITNC-1.0";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -215,7 +223,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = DayBookEvtxMacOS;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_FILE = "DayBookEvtxMacOS-Info.plist";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 DayBook. All rights reserved.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 DayBook · MITNC-1.0";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

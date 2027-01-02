@@ -18,7 +18,7 @@ public enum BuiltinRules {
             catch { set.failures.append(SigmaParseError(source: source, path: f.path, message: "\(error)", yaml: f.yaml, title: nil)) }
         }
         set.sources = [SigmaRuleSet.Source(name: source, url: url, version: version,
-                                           license: "DayBook (LICENSE)", licenseURL: "LICENSE",
+                                           license: "MIT + NO CLAUDE (MITNC-1.0)", licenseURL: "LICENSE",
                                            count: files.count)]
         return set
     }

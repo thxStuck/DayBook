@@ -298,7 +298,7 @@ public enum DetectionExport {
         out += header.map(cell).joined(separator: sep) + "\r\n"
         for r in rules {
             let license = r.source == "SigmaHQ" || r.source == "Hayabusa" ? "Detection Rule License (DRL) 1.1"
-                : r.source == "DayBook" ? "DayBook (LICENSE)" : ""
+                : r.source == "DayBook" ? "MIT + NO CLAUDE (MITNC-1.0)" : ""
             let row = [r.level ?? "", r.title, String(r.hits), String(r.hosts),
                        r.firstTs.map(formatLocal) ?? "", r.lastTs.map(formatLocal) ?? "",
                        r.firstTs.map(FileTime.iso8601) ?? "", r.lastTs.map(FileTime.iso8601) ?? "",

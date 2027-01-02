@@ -106,6 +106,7 @@
 !/DayBookEvtxMacOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 !/DayBookEvtxMacOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration/
 !/LICENSE
+!/THIRD-PARTY-NOTICES.txt
 !/Packages/
 !/Packages/DaybookKit/
 !/Packages/DaybookKit/Package.resolved

@@ -120,12 +120,18 @@ docs/                        documentation site (GitHub Pages), RU and EN
 
 ## License
 
-All rights to the app's code belong to the author — see [LICENSE](LICENSE). You may not modify or
-distribute the code without permission. **Issues are welcome**: bugs, ideas, questions.
+DayBook's original code, documentation, assets and rules are available under the
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). This is a source-available license.
+It permits use, modification, redistribution and commercial use subject to its conditions.
+Keep the notices and pass on the exclusions in Section 2 when redistributing the work.
 
-Third-party components keep their own licenses:
+Section 2 excludes Anthropic, its affiliates and other parties defined there. Section 2(c)
+allows independent users to choose their own tools for their own non-Anthropic purposes.
+That choice grants Anthropic no rights to retain the work or train on it.
+
+[Third-party components](THIRD-PARTY-NOTICES.txt) retain their own licenses.
 - [SigmaHQ](https://github.com/SigmaHQ/sigma) and
   [Hayabusa](https://github.com/Yamato-Security/hayabusa-rules) rules —
   [Detection Rule License 1.1](DayBookEvtxMacOS/Resources/Rules/DRL-1.1.md);
   the author of every rule is stated in the rule and shown in the app next to every match;
-- [Yams](https://github.com/jpsim/Yams) — MIT.
+- [Yams](https://github.com/jpsim/Yams), [LibYAML](https://github.com/yaml/libyaml) — MIT.
