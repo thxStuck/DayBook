@@ -2,7 +2,7 @@
   <img src="DayBookEvtxMacOS/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" alt="DayBookEvtxMacOS">
 </p>
 
-# DayBookEvtxMacOS
+# DayBookMacOS
 
 **English** · [Русский](README.ru.md) · [Documentation](docs/en/index.md)
 
